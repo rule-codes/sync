@@ -1,5 +1,4 @@
 public import Sync
-import Time
 
 extension Sync.Laws {
     public static let rules: Sync.Rules = {

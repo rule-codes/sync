@@ -1,4 +1,3 @@
-import Byte
 import Sync
 
 extension Sync.Laws {

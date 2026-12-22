@@ -39,10 +39,7 @@ let package = Package(
         .target(
             name: "Sync Test Support",
             dependencies: [
-                .target(name: "Sync"),
-                .product(name: "Byte", package: "byte"),
-                .product(name: "NIST FIPS 180-4", package: "nist-fips-180-4"),
-                .product(name: "Time", package: "time"),
+                .target(name: "Sync")
             ]
         ),
         .testTarget(

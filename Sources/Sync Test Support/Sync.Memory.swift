@@ -1,5 +1,4 @@
 public import Sync
-public import Time
 
 extension Sync {
     public actor Memory {

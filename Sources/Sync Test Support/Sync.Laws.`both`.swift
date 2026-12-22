@@ -1,5 +1,3 @@
-import Byte
-import NIST_FIPS_180_4
 import Sync
 
 extension Sync.Laws {
@@ -60,7 +58,7 @@ extension Sync.Laws {
         try await one.write(.save("a", "list", ["title": .text("two")]), at: 3)
         let record = try await one.record("a")
         guard case .asset(let asset)? = record["image"] else { throw one.broken("the asset is gone") }
-        try one.expect(asset.digest == unread.digest, "the newer asset is not kept")
+        try one.expect(asset == unread, "the newer asset is not kept")
         try one.expect(asset.bytes == old, "the bytes are \(String(describing: asset.bytes))")
     }
 }
