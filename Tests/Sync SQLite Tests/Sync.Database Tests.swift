@@ -152,7 +152,14 @@
             try await home.run("INSERT INTO list (id) VALUES ('a')")
             try await home.run("INSERT INTO item (id, listID) VALUES ('b', 'a')")
             try await home.run("INSERT INTO note (id, listID) VALUES ('n', 'a')")
-            let sharing = device.sharing.obeying(home.sync.rules) { id in try? await home.sync.record(id) }
+            let sharing = device.sharing.obeying(home.sync.rules) { id in
+                do throws(Sync.Unavailable) {
+                    return try await home.sync.record(id)
+                } catch {
+                    Issue.record("the store could not be read")
+                    return nil
+                }
+            }
             func id(_ name: Sync.Record.Name) -> Sync.Record.ID { Sync.Record.ID(name: name, zone: home.sync.rules.home) }
             await #expect(throws: Sync.Sharing.Refusal.unsent) { try await sharing.share(id("a:list"), access: .read) }
             try await device.sync()
