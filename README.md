@@ -10,12 +10,18 @@ Licence: AGPL 3.0 only, or the [commercial licence](https://rule.codes/licence),
 
 - `.package(url: "https://github.com/rule-codes/sync", branch: "main")`
 - `.product(name: "Sync", package: "sync")`
+- `.product(name: "Sync SQLite", package: "sync")`
 - `.product(name: "Sync Test Support", package: "sync")`
 
 ## Products
 
 - `Sync` (library)
+- `Sync SQLite` (library)
 - `Sync Test Support` (library)
+
+## Traits
+
+- `SQLite`
 
 ## Platforms
 

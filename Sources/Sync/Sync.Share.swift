@@ -1,11 +1,15 @@
+public import Byte
+
 extension Sync {
     public struct Share: Hashable, Sendable {
         public let root: Record.ID
         public let access: Access
+        public let data: [Byte]?
 
-        public init(root: Record.ID, access: Access) {
+        public init(root: Record.ID, access: Access, data: [Byte]? = nil) {
             self.root = root
             self.access = access
+            self.data = data
         }
     }
 }
