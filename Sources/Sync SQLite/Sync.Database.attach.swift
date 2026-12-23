@@ -80,6 +80,11 @@
             try connection.run(#"ATTACH DATABASE \#(.text(main.isEmpty ? ":memory:" : path(beside: main))) AS "sync""#)
             guard !main.isEmpty else { return }
             _ = try connection.texts(#"PRAGMA "sync".journal_mode = WAL"#)
+            do throws(ISO.`9075`.Error) {
+                try connection.run(#"PRAGMA "sync".user_version = 0"#)
+            } catch {
+                guard let code = SQLite.Error.Code(error), SQLite.Error.Code(primary: code) == .readonly else { throw error }
+            }
         }
 
         private static func path(beside main: String) -> String {
