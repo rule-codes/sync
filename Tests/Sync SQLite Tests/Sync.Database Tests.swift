@@ -12,6 +12,7 @@
 
     import Foundation
     import Path
+    import Synchronization
 
     @Suite struct `Sync.Database Tests` {
         static func inside<Value>(_ body: (String) async throws -> Value) async throws -> Value {
@@ -37,6 +38,21 @@
                 let again = try await Home(Self.open(folder))
                 #expect(try await again.sent() == ["save a:list"])
                 again.sync.database.close()
+            }
+        }
+
+        @Test func `the log of the attached file is there before a connection that only reads opens it`() async throws {
+            try await Self.inside { folder in
+                // SAFETY: a preparation is a synchronous call, which cannot wait for an actor; the lock is held for one append.
+                let logs = Mutex<[Bool]>([])
+                var configuration = SQLite.Configuration()
+                configuration.prepare { db throws(ISO.`9075`.Error) in
+                    try Sync.Database.attach(db)
+                    logs.withLock { $0.append(FileManager.default.fileExists(atPath: folder + "/.app.sqlite.sync-wal")) }
+                }
+                let database = try SQLite.Database(path: Path::Path(validating: folder + "/app.sqlite"), configuration: configuration)
+                #expect(logs.withLock { $0.first } == true)
+                database.close()
             }
         }
 
