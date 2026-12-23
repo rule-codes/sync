@@ -13,14 +13,25 @@ let package = Package(
     ],
     products: [
         .library(name: "Sync", targets: ["Sync"]),
+        .library(name: "Sync SQLite", targets: ["Sync SQLite"]),
         .library(name: "Sync Test Support", targets: ["Sync Test Support"]),
+    ],
+    traits: [
+        .trait(name: "SQLite", description: "Sync SQLite: the tables of a SQLite database as a local store")
     ],
     dependencies: [
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
         .package(url: "https://github.com/rule-codes/cardinal", branch: "main"),
+        .package(url: "https://github.com/rule-codes/graph", branch: "main", traits: ["Algorithms"]),
+        .package(url: "https://github.com/rule-codes/ietf-rfc-4122", branch: "main"),
+        .package(url: "https://github.com/rule-codes/index", branch: "main"),
         .package(url: "https://github.com/rule-codes/interface", branch: "main"),
+        .package(url: "https://github.com/rule-codes/iso-9075", branch: "main", traits: ["Interface"]),
         .package(url: "https://github.com/rule-codes/nist-fips-180-4", branch: "main"),
+        .package(url: "https://github.com/rule-codes/path", branch: "main"),
         .package(url: "https://github.com/rule-codes/source", branch: "main"),
+        .package(url: "https://github.com/rule-codes/sql", branch: "main"),
+        .package(url: "https://github.com/rule-codes/sqlite", branch: "main"),
         .package(url: "https://github.com/rule-codes/tagged", branch: "main"),
         .package(url: "https://github.com/rule-codes/time", branch: "main"),
     ],
@@ -37,6 +48,23 @@ let package = Package(
             ]
         ),
         .target(
+            name: "Sync SQLite",
+            dependencies: [
+                .target(name: "Sync"),
+                .product(name: "Graph", package: "graph", condition: .when(traits: ["SQLite"])),
+                .product(name: "IETF RFC 4122", package: "ietf-rfc-4122", condition: .when(traits: ["SQLite"])),
+                .product(name: "Index", package: "index", condition: .when(traits: ["SQLite"])),
+                .product(name: "ISO 9075", package: "iso-9075", condition: .when(traits: ["SQLite"])),
+                .product(name: "ISO 9075 Call-Level Interface", package: "iso-9075", condition: .when(traits: ["SQLite"])),
+                .product(name: "NIST FIPS 180-4", package: "nist-fips-180-4", condition: .when(traits: ["SQLite"])),
+                .product(name: "Path", package: "path", condition: .when(traits: ["SQLite"])),
+                .product(name: "SQL", package: "sql", condition: .when(traits: ["SQLite"])),
+                .product(name: "SQL Macros", package: "sql", condition: .when(traits: ["SQLite"])),
+                .product(name: "SQLite", package: "sqlite", condition: .when(traits: ["SQLite"])),
+                .product(name: "SQLite SQL", package: "sqlite", condition: .when(traits: ["SQLite"])),
+            ]
+        ),
+        .target(
             name: "Sync Test Support",
             dependencies: [
                 .target(name: "Sync")
@@ -49,6 +77,24 @@ let package = Package(
                 .target(name: "Sync Test Support"),
                 .product(name: "Interface", package: "interface"),
                 .product(name: "Source", package: "source"),
+                .product(name: "Time", package: "time"),
+            ]
+        ),
+        .testTarget(
+            name: "Sync SQLite Tests",
+            dependencies: [
+                .target(name: "Sync"),
+                .target(name: "Sync SQLite"),
+                .target(name: "Sync Test Support"),
+                .product(name: "Byte", package: "byte"),
+                .product(name: "IETF RFC 4122", package: "ietf-rfc-4122", condition: .when(traits: ["SQLite"])),
+                .product(name: "ISO 9075", package: "iso-9075", condition: .when(traits: ["SQLite"])),
+                .product(name: "ISO 9075 Call-Level Interface", package: "iso-9075", condition: .when(traits: ["SQLite"])),
+                .product(name: "Path", package: "path", condition: .when(traits: ["SQLite"])),
+                .product(name: "SQL", package: "sql", condition: .when(traits: ["SQLite"])),
+                .product(name: "SQL Macros", package: "sql", condition: .when(traits: ["SQLite"])),
+                .product(name: "SQLite", package: "sqlite", condition: .when(traits: ["SQLite"])),
+                .product(name: "SQLite SQL", package: "sqlite", condition: .when(traits: ["SQLite"])),
                 .product(name: "Time", package: "time"),
             ]
         ),
