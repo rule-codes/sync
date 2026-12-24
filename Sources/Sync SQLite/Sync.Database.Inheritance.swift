@@ -33,7 +33,11 @@
             let main = try connection.texts(#"SELECT "file" FROM pragma_database_list WHERE "name" = 'main'"#).first ?? ""
             guard !main.isEmpty, try !Self.isDone(connection) else { return false }
             let path = path(beside: main)
-            guard Self.exists(path) else { return false }
+            do throws(Path::Path.Error) {
+                guard try Self.exists(Path::Path(validating: path)) else { return false }
+            } catch {
+                return false
+            }
             try connection.run(#"ATTACH DATABASE \#(.text(path)) AS \#(quote: Self.schema)"#)
             return true
         }
@@ -44,11 +48,11 @@
             try connection.holds(#"SELECT 1 FROM sync.sqlite_master WHERE "name" = 'sync_state'"#)
         }
 
-        private static func exists(_ path: String) -> Bool {
+        private static func exists(_ path: Path::Path) -> Bool {
             var configuration = SQLite.Configuration()
             configuration.readonly = true
             do {
-                _ = try SQLite.Database(path: Path::Path(validating: path), configuration: configuration)
+                _ = try SQLite.Database(path: path, configuration: configuration)
                 return true
             } catch {
                 return false
