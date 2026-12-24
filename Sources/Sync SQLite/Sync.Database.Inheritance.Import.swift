@@ -127,7 +127,7 @@
                 }
                 let isSame = field.map { $0.value.isStored(as: value) } ?? false
                 let moment = times[column] ?? (isSame || !wasUnsent ? nil : last)
-                let edited = [moment, field?.edited].compactMap(\.self).max() ?? last
+                let edited = [moment, field?.edited].lazy.compactMap(\.self).max() ?? last
                 if field.map({ $0.edited < edited }) ?? true { isUnsent = true }
                 fields[key] = Sync.Field(value, edited: edited)
             }
