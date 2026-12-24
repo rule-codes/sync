@@ -54,20 +54,4 @@
             return !isTooFar && difference.magnitude < 1_000
         }
     }
-
-    extension Sync.Value {
-        var unread: Self {
-            guard case .asset(let asset) = self else { return self }
-            return .asset(Sync.Asset(digest: asset.digest, content: .unread(last: nil)))
-        }
-    }
-
-    extension Sync.Record {
-        var isUnread: Bool {
-            fields.values.contains { field in
-                guard case .asset(let asset)? = field.value else { return false }
-                return asset.bytes == nil
-            }
-        }
-    }
 #endif
