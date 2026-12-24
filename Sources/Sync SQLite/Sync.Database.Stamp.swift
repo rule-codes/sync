@@ -1,5 +1,5 @@
 #if SQLite
-    import NIST_FIPS_180_4
+    import NIST_FIPS_180
     import SQL
     import SQL_Macros
     import Sync
@@ -51,7 +51,7 @@
             guard let form else {
                 guard let value = row[key] else { return nil }
                 guard let digest, case .asset(let asset)? = value else { return Sync.Field(value, edited: moment) }
-                return Sync.Field(.asset(Sync.Asset(digest: NIST.FIPS.`180-4`.Digest(bytes: digest), content: asset.content)), edited: moment)
+                return Sync.Field(.asset(Sync.Asset(digest: NIST.FIPS.`180`.Digest(bytes: digest), content: asset.content)), edited: moment)
             }
             let value: Sync.Value? =
                 switch form {
@@ -68,7 +68,7 @@
 
         private func asset(_ form: Form, last: [Byte]?) -> Sync.Value? {
             guard let digest else { return nil }
-            let found = NIST.FIPS.`180-4`.Digest(bytes: digest)
+            let found = NIST.FIPS.`180`.Digest(bytes: digest)
             if form == .read, let last { return .asset(Sync.Asset(digest: found, content: .read(last))) }
             return .asset(Sync.Asset(digest: found, content: .unread(last: last)))
         }

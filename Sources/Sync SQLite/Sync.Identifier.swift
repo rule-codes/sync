@@ -1,5 +1,5 @@
 #if SQLite
-    public import IETF_RFC_4122
+    public import IETF_RFC_9562
     public import Sync
 
     extension Sync {
@@ -16,7 +16,7 @@
         public var text: String { String(self) }
     }
 
-    extension IETF.RFC.`4122`.UUID: Sync.Identifier {
+    extension IETF.RFC.`9562`.UUID: Sync.Identifier {
         public var text: String { String(self).lowercased() }
     }
 

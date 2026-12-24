@@ -1,12 +1,12 @@
 #if SQLite
-    import IETF_RFC_4122
-    import ISO_9075
-    import ISO_9075_Call_Level_Interface
+    import IETF_RFC_9562
+    import ISO_9075_2
+    import ISO_9075_3
     import SQL
     import Sync
 
     extension Optional where Wrapped == Sync.Value {
-        var stored: ISO.`9075`.Value {
+        var stored: ISO.`9075`.`2`.Value {
             switch self {
             case nil: .null
             case .asset(let asset)?: asset.bytes.map { .blob($0) } ?? .null
@@ -20,7 +20,7 @@
     }
 
     extension Optional where Wrapped == Sync.Value {
-        init(stored value: ISO.`9075`.Value) throws(ISO.`9075`.Error) {
+        init(stored value: ISO.`9075`.`2`.Value) throws(ISO.`9075`.`3`.Error) {
             self =
                 switch value {
                 case .null: nil

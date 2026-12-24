@@ -1,6 +1,6 @@
 #if SQLite
-    import ISO_9075
-    import ISO_9075_Call_Level_Interface
+    import ISO_9075_2
+    import ISO_9075_3
     import SQL
     import SQL_Macros
     import SQLite
@@ -37,7 +37,7 @@
         func `a write under a root shared to read is refused, and changes nothing`(statement: String) async throws {
             let (_, guest, _, _) = try await Self.guest(.read)
             let before = await guest.records()
-            let error = await #expect(throws: ISO.`9075`.Error.self) { try await guest.run(ISO.`9075`.Fragment(statement)) }
+            let error = await #expect(throws: ISO.`9075`.`3`.Error.self) { try await guest.run(ISO.`9075`.`2`.Fragment(statement)) }
             #expect("\(try #require(error))".contains(Sync.Database.Abort.permission.rawValue))
             #expect(await guest.records() == before)
             #expect(try await guest.sent().isEmpty)
@@ -66,7 +66,7 @@
             #expect(try await owner.texts("SELECT title FROM part") == ["two"])
             _ = try await one.sharing.share(root, access: .read)
             try await two.sync()
-            await #expect(throws: ISO.`9075`.Error.self) { try await guest.run("UPDATE part SET title = 'three'") }
+            await #expect(throws: ISO.`9075`.`3`.Error.self) { try await guest.run("UPDATE part SET title = 'three'") }
         }
 
         @Test func `a write the service refuses goes back to what the service has`() async throws {

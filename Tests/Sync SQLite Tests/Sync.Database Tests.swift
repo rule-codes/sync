@@ -1,6 +1,6 @@
 #if SQLite
-    import ISO_9075
-    import ISO_9075_Call_Level_Interface
+    import ISO_9075_2
+    import ISO_9075_3
     import SQL
     import SQL_Macros
     import SQLite
@@ -25,7 +25,7 @@
         static func open(_ folder: String, _ timeout: Duration? = nil) throws -> SQLite.Database {
             var configuration = SQLite.Configuration()
             configuration.busyTimeout = timeout
-            configuration.prepare { db throws(ISO.`9075`.Error) in try Sync.Database.attach(db) }
+            configuration.prepare { db throws(ISO.`9075`.`3`.Error) in try Sync.Database.attach(db) }
             return try SQLite.Database(path: Path::Path(validating: folder + "/app.sqlite"), configuration: configuration)
         }
 
@@ -46,7 +46,7 @@
                 // SAFETY: a preparation is a synchronous call, which cannot wait for an actor; the lock is held for one append.
                 let logs = Mutex<[Bool]>([])
                 var configuration = SQLite.Configuration()
-                configuration.prepare { db throws(ISO.`9075`.Error) in
+                configuration.prepare { db throws(ISO.`9075`.`3`.Error) in
                     try Sync.Database.attach(db)
                     logs.withLock { $0.append(FileManager.default.fileExists(atPath: folder + "/.app.sqlite.sync-wal")) }
                 }
@@ -106,7 +106,7 @@
                 try await device.sync()
                 _ = try await device.sharing.share(try #require(await home.records()["a:list"]).id, access: .read)
                 try await device.sync()
-                let titles = try await home.sync.database.read { db throws(ISO.`9075`.Error) in
+                let titles = try await home.sync.database.read { db throws(ISO.`9075`.`3`.Error) in
                     try Schema.List.join(Sync.Database.Metadata.all) { $1.name.eq(Sync.Database.name(of: $0)) }.where { $1.isShared }.select { list, _ in list.title }.fetch.all(db)
                 }
                 #expect(titles == ["one"])
@@ -116,7 +116,7 @@
 
         @Test func `a default scope of the app hides no row from the store`() async throws {
             let database = try SQLite.Database()
-            try await database.write { db throws(ISO.`9075`.Error) in
+            try await database.write { db throws(ISO.`9075`.`3`.Error) in
                 try db.execute(
                     script: Schema.tables
                         + #"CREATE TABLE "scoped" ("id" TEXT NOT NULL PRIMARY KEY, "title" TEXT, "isDeleted" INTEGER NOT NULL DEFAULT 0) STRICT; INSERT INTO scoped VALUES ('a', 'one', 1)"#

@@ -1,6 +1,6 @@
 #if SQLite
-    import ISO_9075
-    import ISO_9075_Call_Level_Interface
+    import ISO_9075_2
+    import ISO_9075_3
     import SQL
     import SQL_Macros
     import SQLite
@@ -53,12 +53,12 @@
 
         @Test func `a rolled-back write queues nothing, and a savepoint only what was kept`() async throws {
             let home = try await Home()
-            try await home.sync.database.write(transaction: .opened) { db throws(ISO.`9075`.Error) in
+            try await home.sync.database.write(transaction: .opened) { db throws(ISO.`9075`.`3`.Error) in
                 try db.execute(script: "INSERT INTO list (id) VALUES ('a'); SAVEPOINT one; INSERT INTO list (id) VALUES ('b'); ROLLBACK TO one; RELEASE one")
             }
             #expect(try await home.sent() == ["save a:list"])
             await #expect(throws: (any Swift.Error).self) {
-                try await home.sync.database.write(transaction: .opened) { db throws(ISO.`9075`.Error) in
+                try await home.sync.database.write(transaction: .opened) { db throws(ISO.`9075`.`3`.Error) in
                     _ = try db.execute("DELETE FROM list")
                     throw .execution("stop")
                 }
@@ -70,7 +70,7 @@
             let home = try await Home()
             try await home.run("INSERT INTO list (id, title) VALUES ('a', 'one')")
             try await home.accept()
-            try await home.sync.database.write(transaction: .opened) { db throws(ISO.`9075`.Error) in
+            try await home.sync.database.write(transaction: .opened) { db throws(ISO.`9075`.`3`.Error) in
                 try db.execute(script: "DELETE FROM list; INSERT INTO list (id, title) VALUES ('a', 'two')")
             }
             #expect(try await home.sent() == ["save a:list"])
@@ -103,7 +103,7 @@
         @Test(arguments: ["_a", "é", String(repeating: "a", count: 251)])
         func `a key that no service can name is refused`(key: String) async throws {
             let home = try await Home()
-            let error = await #expect(throws: ISO.`9075`.Error.self) { try await home.run("INSERT INTO list (id) VALUES (\(.text(key)))") }
+            let error = await #expect(throws: ISO.`9075`.`3`.Error.self) { try await home.run("INSERT INTO list (id) VALUES (\(.text(key)))") }
             #expect("\(try #require(error))".contains(Sync.Database.Abort.name.rawValue))
         }
 

@@ -1,18 +1,18 @@
 public import Byte
-public import NIST_FIPS_180_4
+public import NIST_FIPS_180
 
 extension Sync {
     public struct Asset: Sendable {
-        public let digest: NIST.FIPS.`180-4`.Digest
+        public let digest: NIST.FIPS.`180`.Digest
         public let content: Content
 
-        public init(digest: NIST.FIPS.`180-4`.Digest, content: Content) {
+        public init(digest: NIST.FIPS.`180`.Digest, content: Content) {
             self.digest = digest
             self.content = content
         }
 
         public init(_ bytes: [Byte]) {
-            self.init(digest: NIST.FIPS.`180-4`.SHA256.digest(bytes), content: .read(bytes))
+            self.init(digest: NIST.FIPS.`180`.SHA256.digest(bytes), content: .read(bytes))
         }
     }
 }

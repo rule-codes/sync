@@ -1,6 +1,6 @@
 #if SQLite
-    import ISO_9075
-    import ISO_9075_Call_Level_Interface
+    import ISO_9075_2
+    import ISO_9075_3
     import SQL
     import SQL_Macros
     import SQLite
@@ -35,7 +35,7 @@
 
         @Test func `parents are given before their children, also when the child came first`() async throws {
             let home = try await Home()
-            try await home.sync.database.write(transaction: .opened) { db throws(ISO.`9075`.Error) in
+            try await home.sync.database.write(transaction: .opened) { db throws(ISO.`9075`.`3`.Error) in
                 try db.execute(
                     script: """
                         PRAGMA defer_foreign_keys = 1; INSERT INTO part (id, itemID) VALUES ('c', 'b'); INSERT INTO item (id, listID) VALUES ('b', 'a');
@@ -96,7 +96,7 @@
 
         @Test func `a refused reference follows the action of the foreign key`() async throws {
             let database = try SQLite.Database()
-            try await database.write { db throws(ISO.`9075`.Error) in
+            try await database.write { db throws(ISO.`9075`.`3`.Error) in
                 try db.execute(
                     script: Schema.tables + """
                         CREATE TABLE "choice" ("id" TEXT NOT NULL PRIMARY KEY, "listID" TEXT NOT NULL DEFAULT 'first' REFERENCES "list"("id") ON DELETE SET DEFAULT) STRICT;
@@ -127,7 +127,7 @@
 
         @Test func `a row with two foreign keys has no parent, waits for both rows and goes with either`() async throws {
             let database = try SQLite.Database()
-            try await database.write { db throws(ISO.`9075`.Error) in
+            try await database.write { db throws(ISO.`9075`.`3`.Error) in
                 try db.execute(
                     script: Schema.tables + """
                         CREATE TABLE "tagging" ("id" TEXT NOT NULL PRIMARY KEY, "itemID" TEXT NOT NULL REFERENCES "item"("id") ON DELETE CASCADE,

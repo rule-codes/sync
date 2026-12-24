@@ -1,5 +1,5 @@
 #if SQLite
-    import ISO_9075
+    import ISO_9075_2
     import SQL
     import SQLite_SQL
     import Sync
@@ -18,6 +18,6 @@
         var argumentCount: Int? { 0 }
         var isDeterministic: Bool { false }
 
-        func invoke(_: inout some SQL.Query.Decoder) throws(ISO.`9075`.Value.Failure) -> ISO.`9075`.Value { .int(read().stamp) }
+        func invoke(_: inout some SQL.Query.Decoder) throws(ISO.`9075`.`2`.Value.Failure) -> ISO.`9075`.`2`.Value { .int(read().stamp) }
     }
 #endif

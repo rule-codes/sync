@@ -1,6 +1,6 @@
 #if SQLite
-    import ISO_9075
-    import ISO_9075_Call_Level_Interface
+    import ISO_9075_2
+    import ISO_9075_3
     import SQL
     import SQL_Macros
     import SQLite
@@ -50,7 +50,7 @@
             guard case .save(let sent)? = try await home.changes().first else { throw Sync.Unavailable(reason: "nothing is sent") }
             #expect(sent["title"] == .text("two") && sent["color"] == .text("blue") && sent["rank"] == .integer(3) && sent["due"] == .instant(due))
             #expect(try await home.sync.records()["l:later"] == nil)
-            try await home.sync.database.write { db throws(ISO.`9075`.Error) in try db.execute(script: Self.migration) }
+            try await home.sync.database.write { db throws(ISO.`9075`.`3`.Error) in try db.execute(script: Self.migration) }
             let wide = try await Self.wide(home)
             #expect(try await home.texts("SELECT color || rank || CAST(cover AS TEXT) || (due IS NOT NULL) FROM list WHERE id = 'a'") == ["blue3new1"])
             #expect(try await home.texts("SELECT coalesce(color, 'none') || rank FROM list WHERE id = 'b'") == ["none7"])
@@ -61,7 +61,7 @@
 
         @Test func `rows that were there before the store are sent once, parents first`() async throws {
             let database = try SQLite.Database()
-            try await database.write { db throws(ISO.`9075`.Error) in
+            try await database.write { db throws(ISO.`9075`.`3`.Error) in
                 try db.execute(script: Schema.tables + "INSERT INTO list (id) VALUES ('b'), ('a'); INSERT INTO item (id, listID) VALUES ('0', 'b')")
             }
             #expect(try await Home(database).sent() == ["save a:list", "save b:list", "save 0:item"])
@@ -75,7 +75,7 @@
             let home = try await Home()
             try await home.sync.store.apply(Sync.Batch(changes: [.save(Laws.record("a:list", ["title": .text("one"), "color": .text("blue")]))]))
             try await home.run("UPDATE list SET title = 'two'", at: 2)
-            try await home.sync.database.write { db throws(ISO.`9075`.Error) in try db.execute(script: Self.migration) }
+            try await home.sync.database.write { db throws(ISO.`9075`.`3`.Error) in try db.execute(script: Self.migration) }
             let record = try await Self.wide(home).store.changes(limit: .max).first?.change
             guard case .save(let sent)? = record else { throw Sync.Unavailable(reason: "nothing is sent") }
             #expect(sent["title"] == .text("two") && sent["color"] == .text("blue"))
