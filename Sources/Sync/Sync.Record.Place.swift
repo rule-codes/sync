@@ -11,6 +11,10 @@ extension Sync.Record {
             self.parent = parent
             self.chosen = chosen
         }
+
+        public init(root zone: Sync.Zone) {
+            self.init(zone: zone, chosen: Time.Instant(secondsSinceUnixEpoch: 0))
+        }
     }
 }
 

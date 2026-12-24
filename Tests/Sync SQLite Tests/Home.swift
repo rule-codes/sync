@@ -12,7 +12,7 @@
         let sync: Sync.Database
         let moment: Moment
 
-        init(_ database: SQLite.Database? = nil) async throws {
+        init(_ database: SQLite.Database? = nil, inheriting inheritance: Sync.Database.Inheritance? = nil) async throws {
             let moment = Moment()
             let database = try database ?? SQLite.Database()
             try await database.write { db throws(ISO.`9075`.`3`.Error) in
@@ -26,6 +26,7 @@
                 Schema.Tag.self,
                 privates: Schema.Note.self,
                 home: Sync.Laws.rules.home,
+                inheriting: inheritance,
                 now: { moment.now }
             )
             self.moment = moment

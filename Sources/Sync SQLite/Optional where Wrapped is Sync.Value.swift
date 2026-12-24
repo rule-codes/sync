@@ -37,4 +37,32 @@
                 }
         }
     }
+
+    extension Optional where Wrapped == Sync.Value {
+        func isStored(as row: Self) -> Bool {
+            switch (self, row) {
+            case (.boolean(let served)?, .integer(let own)?): own == (served ? 1 : 0)
+            case (.integer(let served)?, .boolean(let own)?): served == (own ? 1 : 0)
+            case (.integer(let served)?, .real(let own)?), (.real(let own)?, .integer(let served)?): Double(served) == own
+            case (.instant(let served)?, .instant(let own)?): Swift.abs(served.stamp - own.stamp) < 1_000
+            default: self == row
+            }
+        }
+    }
+
+    extension Sync.Value {
+        var unread: Self {
+            guard case .asset(let asset) = self else { return self }
+            return .asset(Sync.Asset(digest: asset.digest, content: .unread(last: nil)))
+        }
+    }
+
+    extension Sync.Record {
+        var isUnread: Bool {
+            fields.values.contains { field in
+                guard case .asset(let asset)? = field.value else { return false }
+                return asset.bytes == nil
+            }
+        }
+    }
 #endif

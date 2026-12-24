@@ -35,6 +35,15 @@ import Time
         }
     }
 
+    @Test func `only the place of a kind with a parent has a moment`() throws {
+        let (home, moment) = (Sync.Laws.rules.home, Time.Instant(secondsSinceUnixEpoch: 5))
+        let above = Self.record("list", owner: .other("ben"))
+        #expect(Sync.Laws.rules.place("list", under: nil, chosen: moment) == Sync.Record.Place(root: home))
+        #expect(Sync.Laws.rules.place("note", under: above, chosen: moment) == Sync.Record.Place(root: home))
+        #expect(Sync.Laws.rules.place("item", under: nil, chosen: moment) == Sync.Record.Place(zone: home, chosen: moment))
+        #expect(Sync.Laws.rules.place("item", under: above, chosen: moment) == Sync.Record.Place(zone: above.place.zone, parent: "a", chosen: moment))
+    }
+
     @Test func `sharing over a service asks the rules first, for a record the store knows`() async throws {
         let service = Sync.Service()
         let memory = Sync.Memory(rules: Sync.Laws.rules)

@@ -12,6 +12,7 @@
             tables: repeat (each Shared).Type,
             privates: repeat (each Private).Type,
             home: Sync.Zone,
+            inheriting inheritance: Inheritance? = nil,
             now: @escaping @Sendable () -> Time.Instant
         ) async throws(Error)
         where
@@ -23,22 +24,28 @@
             var found: [Table] = []
             for table in repeat each tables { found.append(Table(table, isPrivate: false)) }
             for table in repeat each privates { found.append(Table(table, isPrivate: true)) }
-            try await self.init(database, tables: found, home: home, now: now)
+            try await self.init(database, tables: found, home: home, inheriting: inheritance, now: now)
         }
 
-        init(_ database: SQLite.Database, tables: [Table], home: Sync.Zone, now: @escaping @Sendable () -> Time.Instant) async throws(Error) {
-            let ledger: Ledger
+        init(
+            _ database: SQLite.Database,
+            tables: [Table],
+            home: Sync.Zone,
+            inheriting inheritance: Inheritance?,
+            now: @escaping @Sendable () -> Time.Instant
+        ) async throws(Error) {
+            let (ledger, isInheriting): (Ledger, Bool)
             do throws(ISO.`9075`.`3`.Failure<Error>) {
-                ledger = try await database.write(transaction: .omitted) { (db: borrowing SQLite.Connection) throws(Error) in
+                (ledger, isInheriting) = try await database.write(transaction: .omitted) { (db: borrowing SQLite.Connection) throws(Error) in
                     db.add(function: Now(read: now))
                     db.add(function: Applying())
                     let ledger = try Ledger(tables: tables, home: home, reading: db)
                     do throws(ISO.`9075`.`3`.Error) {
                         try Self.attach(db)
+                        return (ledger, try inheritance?.open(on: db) ?? false)
                     } catch {
                         throw .database(error)
                     }
-                    return ledger
                 }
             } catch {
                 switch error {
@@ -49,9 +56,13 @@
             self.init(database: database, ledger: ledger)
             do throws(ISO.`9075`.`3`.Error) {
                 try await writing { db throws(ISO.`9075`.`3`.Error) in
+                    var found: Inheritance.Import?
+                    if isInheriting, let inheritance { found = try Inheritance.Import(inheritance.archive, into: ledger, db) }
                     try ledger.install(db)
+                    try found?.run(db)
                     try ledger.start(db)
                 }
+                if isInheriting { try await database.write(transaction: .omitted) { db throws(ISO.`9075`.`3`.Error) in try Inheritance.close(on: db) } }
             } catch {
                 throw .database(error)
             }

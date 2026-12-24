@@ -4,12 +4,14 @@ extension Sync {
     public struct Rules: Hashable, Sendable {
         public let home: Zone
         public let parents: [Record.Kind: Record.Kind]
+        public let links: [Record.Kind: Field.Key]
         public let privates: Set<Record.Kind>
         public let detached: Set<Record.Kind>
 
         public init(
             home: Zone,
             parents: [Record.Kind: Record.Kind] = [:],
+            links: [Record.Kind: Field.Key] = [:],
             privates: Set<Record.Kind> = [],
             detached: Set<Record.Kind> = []
         ) throws(Cycle) {
@@ -20,6 +22,7 @@ extension Sync {
             }
             self.home = home
             self.parents = parents
+            self.links = links
             self.privates = privates
             self.detached = detached
         }
@@ -28,9 +31,12 @@ extension Sync {
 
 extension Sync.Rules {
     public func place(_ kind: Sync.Record.Kind, under parent: Sync.Record?, chosen: Time.Instant) -> Sync.Record.Place {
-        guard let parent, !privates.contains(kind) else { return Sync.Record.Place(zone: home, chosen: chosen) }
+        guard isChild(kind) else { return Sync.Record.Place(root: home) }
+        guard let parent else { return Sync.Record.Place(zone: home, chosen: chosen) }
         return Sync.Record.Place(zone: parent.place.zone, parent: parent.name, chosen: chosen)
     }
+
+    public func isChild(_ kind: Sync.Record.Kind) -> Bool { parents[kind] != nil && !privates.contains(kind) }
 
     public func share(_ root: Sync.Record) throws(Sync.Sharing.Refusal) {
         guard !privates.contains(root.kind) else { throw .kept }

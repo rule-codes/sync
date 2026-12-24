@@ -46,16 +46,18 @@
                 rank = Dictionary(uniqueKeysWithValues: zip(names, names.indices))
                 dependents = Dictionary(grouping: names.compactMap { tables[$0] }.flatMap(\.references), by: \.target)
                 self.tables = tables
-                var (parents, privates, detached): ([Sync.Record.Kind: Sync.Record.Kind], Set<Sync.Record.Kind>, Set<Sync.Record.Kind>) = ([:], [], [])
+                var (parents, links): ([Sync.Record.Kind: Sync.Record.Kind], [Sync.Record.Kind: Sync.Field.Key]) = ([:], [:])
+                var (privates, detached): (Set<Sync.Record.Kind>, Set<Sync.Record.Kind>) = ([], [])
                 for table in tables.values {
                     let kind = Sync.Record.Kind(_unchecked: table.name)
                     if table.isPrivate { privates.insert(kind) }
                     guard table.references.count == 1, let parent = table.references.first else { continue }
                     parents[kind] = Sync.Record.Kind(_unchecked: parent.target)
+                    if !table.isPrivate { links[kind] = Sync.Field.Key(_unchecked: parent.column) }
                     if parent.isDetaching { detached.insert(kind) }
                 }
                 do throws(Sync.Rules.Cycle) {
-                    rules = try Sync.Rules(home: home, parents: parents, privates: privates, detached: detached)
+                    rules = try Sync.Rules(home: home, parents: parents, links: links, privates: privates, detached: detached)
                 } catch {
                     throw .cycle
                 }
@@ -67,7 +69,7 @@
         private static func references(of table: String, _ db: borrowing SQLite.Connection) throws(ISO.`9075`.`3`.Error) -> [Sync.Database.Reference] {
             try db.fetchAll(
                 """
-                SELECT f."from", f."table", f."on_delete", c."dflt_value"
+                SELECT f."from", f."table", f."on_delete", c."dflt_value", c."type"
                 FROM pragma_foreign_key_list(\(.text(table))) AS f JOIN pragma_table_info(\(.text(table))) AS c ON c."name" = f."from"
                 ORDER BY f."id", f."seq"
                 """
@@ -76,7 +78,8 @@
                     let action = SQLite.Pragma.Foreign.Key.Action(rawValue: found)
                 else { throw .decoding("a foreign key") }
                 let fallback: String? = if case .text(let text) = try row.value(at: 3) { text } else { nil }
-                return Sync.Database.Reference(table: table, column: column, target: target, action: action, fallback: fallback)
+                let isInteger = if case .text(let type) = try row.value(at: 4) { type.uppercased().contains("INT") } else { false }
+                return Sync.Database.Reference(table: table, column: column, target: target, action: action, fallback: fallback, isInteger: isInteger)
             }
         }
 
@@ -232,7 +235,7 @@
             try permit(db)
         }
 
-        private func keep(_ share: Sync.Share, _ db: borrowing SQLite.Connection) throws(ISO.`9075`.`3`.Error) {
+        func keep(_ share: Sync.Share, _ db: borrowing SQLite.Connection) throws(ISO.`9075`.`3`.Error) {
             let (root, zone) = (share.root, share.root.zone)
             try Sync.Database.Grant.of(root).delete().execute(db)
             try Sync.Database.Grant.insert {
@@ -384,7 +387,7 @@
             return isMoved
         }
 
-        private func deleted(_ id: Sync.Record.ID, _ db: borrowing SQLite.Connection) throws(ISO.`9075`.`3`.Error) {
+        func deleted(_ id: Sync.Record.ID, _ db: borrowing SQLite.Connection) throws(ISO.`9075`.`3`.Error) {
             try removal(id).delete().execute(db)
             try Sync.Database.Vacancy.of(id).delete().execute(db)
             if try Sync.Database.Absence.within(id.zone).where({ $0.name.eq(id.name.underlying) }).fetch.exists(db) { try admit(id.name, db) }
@@ -392,7 +395,7 @@
             try cascade(entry, at: record(entry, db).edited, isQueued: false, db)
         }
 
-        private func left(_ root: Sync.Record.ID, _ db: borrowing SQLite.Connection) throws(ISO.`9075`.`3`.Error) {
+        func left(_ root: Sync.Record.ID, _ db: borrowing SQLite.Connection) throws(ISO.`9075`.`3`.Error) {
             try Sync.Database.Grant.of(root).delete().execute(db)
             guard root.zone.owner != .current, let entry = try entry(root.name, db), entry.id == root, entry.parent == nil else { return }
             try forget(entry, db)
@@ -568,7 +571,7 @@
         func given(_ record: Sync.Record) -> Sync.Record {
             guard let parent = tables[record.kind.underlying]?.parent else { return record }
             var fields = record.fields
-            let above = record.place.parent.map { Sync.Value.text(key(of: $0, parent.target)) }
+            let above = record.place.parent.map { parent.value(key(of: $0, parent.target)) }
             fields[Sync.Field.Key(_unchecked: parent.column)] = Sync.Field(above, edited: record.place.chosen)
             return Sync.Record(name: record.name, kind: record.kind, place: record.place, fields: fields, version: record.version)
         }
