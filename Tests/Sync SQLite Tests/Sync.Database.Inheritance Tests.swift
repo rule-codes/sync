@@ -105,6 +105,24 @@
             }
         }
 
+        @Test func `a record that waits for its parent is taken over, and the place in the cloud is kept`() async throws {
+            try await `Sync.Database Tests`.inside { folder in
+                let rows = """
+                    INSERT INTO "rulecodes_icloud_metadata" ("recordPrimaryKey", "recordType", "zoneName", "ownerName", "_lastKnownServerRecordAllFields", "userModificationTime", "_isDeleted")
+                    VALUES ('w', 'item', 'home', 'me', CAST('w:item|early|1' AS BLOB), 2000000000, 0);
+                    CREATE TABLE "rulecodes_icloud_unsyncedRecordIDs" (
+                      "recordName" TEXT NOT NULL, "zoneName" TEXT NOT NULL, "ownerName" TEXT NOT NULL, "record" BLOB, "assets" BLOB,
+                      PRIMARY KEY ("recordName", "zoneName", "ownerName")
+                    ) STRICT;
+                    INSERT INTO "rulecodes_icloud_unsyncedRecordIDs" VALUES ('w:item', 'home', 'me', CAST('w:item|early|1' AS BLOB), NULL);
+                    """
+                try await Self.write(folder, prefix: "rulecodes_icloud", rows)
+                let home = try await Self.home(folder)
+                #expect(try await home.sync.store.position() == Sync.Position(bytes: [Byte](utf8: "2=p,3=s")))
+                home.sync.database.close()
+            }
+        }
+
         @Test func `a database that never synced starts empty, and no file is made for it`() async throws {
             try await `Sync.Database Tests`.inside { folder in
                 let home = try await Self.home(folder)

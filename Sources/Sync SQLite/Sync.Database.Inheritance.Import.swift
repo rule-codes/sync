@@ -83,6 +83,7 @@
             if let bytes = row.share, let share = read({ () throws(Sync.Unavailable) in try archive.share(bytes, of: id) }) { try ledger.keep(share, db) }
             let served = row.record.flatMap { bytes in read { () throws(Sync.Unavailable) in try archive.record(bytes, assets: nil, under: ledger.rules) } }
             guard let table = ledger.tables[row.kind], let values = try table.read(db, row.key) else {
+                guard try !isWaiting(row, db) else { return }
                 let isUnsynced = ledger.tables[row.kind] == nil ? true : try !isKnown(row.kind, db)
                 guard let served, isUnsynced else {
                     isComplete = false
@@ -187,6 +188,16 @@
             )
             guard !known.isEmpty else { return added }
             return added.union(table.columns.filter { !known.contains($0) })
+        }
+
+        private func isWaiting(_ row: Sync.Database.Inheritance.Row, _ db: borrowing SQLite.Connection) throws(ISO.`9075`.`3`.Error) -> Bool {
+            guard let table = table("unsyncedRecordIDs") else { return false }
+            return try db.holds(
+                #"""
+                SELECT 1 FROM inherited.\#(quote: table)
+                WHERE "recordName" = \#(.text(row.name.underlying)) AND "zoneName" = \#(.text(row.zone)) AND "ownerName" = \#(.text(row.owner))
+                """#
+            )
         }
 
         private func isUnconfirmed(_ row: Sync.Database.Inheritance.Row, _ db: borrowing SQLite.Connection) throws(ISO.`9075`.`3`.Error) -> Bool {
