@@ -114,7 +114,7 @@
             var (fields, late): ([Sync.Field.Key: Sync.Field], [Sync.Field.Key: Sync.Field]) = (wire.filter { !table.columns.contains($0.key.underlying) }, [:])
             for column in table.columns {
                 let key = Sync.Field.Key(_unchecked: column)
-                let (field, value) = (wire[key], values[column] ?? nil)
+                let (field, value) = (wire[key], values[column, default: nil])
                 if column == link, added.contains(column) {
                     if field?.value != nil { isComplete = false }
                     continue
