@@ -114,6 +114,51 @@
             }
         }
 
+        @Test(.timeLimit(.minutes(1))) @MainActor func `a query that follows what is shared answers again when a share is made`() async throws {
+            let home = try await Home()
+            let device = home.device(Sync.Service(), "ada")
+            try await home.run("INSERT INTO list (id, title) VALUES ('a', 'one'), ('b', 'two')")
+            try await device.sync()
+            let shared = try await home.sync.database.observe { db throws(ISO.`9075`.`3`.Error) in
+                try Sync.Database.Metadata.where { $0.isShared }.select { $0.name }.fetch.all(db)
+            }
+            var answers = shared.makeAsyncIterator()
+            #expect(try await answers.next() == [])
+            _ = try await device.sharing.share(try #require(await home.records()["a:list"]).id, access: .read)
+            try await device.sync()
+            #expect(try await answers.next() == ["a:list"])
+        }
+
+        @Test func `a generated column is not sent, and follows what is received`() async throws {
+            let database = try SQLite.Database()
+            try await database.write { db throws(ISO.`9075`.`3`.Error) in
+                try db.execute(
+                    script: Schema.tables
+                        + #"CREATE TABLE "loud" ("id" TEXT NOT NULL PRIMARY KEY, "title" TEXT, "upper" TEXT AS (upper("title"))) STRICT; INSERT INTO loud (id, title) VALUES ('a', 'one')"#
+                )
+            }
+            let sync = try await Sync.Database(
+                database,
+                tables: Schema.List.self,
+                Loud.self,
+                privates: Schema.Note.self,
+                home: Sync.Laws.rules.home,
+                now: { Time.Instant(secondsSinceUnixEpoch: 1) }
+            )
+            let sent = try #require(try await sync.records()["a:loud"])
+            #expect(sent["title"] == .text("one") && sent.fields["upper"] == nil)
+            try await sync.store.apply(Sync.Batch(changes: [.save(`Sync.Database.Ledger Tests`.record("a:loud", at: 2, ["title": .text("two")]))]))
+            let row = try await database.read { db throws(ISO.`9075`.`3`.Error) in try Loud.all.fetch.one(db) }
+            #expect(row?.upper == "TWO")
+        }
+
+        @Table("loud") struct Loud {
+            let id: String
+            var title: String?
+            @Column(generated: .virtual)
+            let upper: String?
+        }
+
         @Test func `a default scope of the app hides no row from the store`() async throws {
             let database = try SQLite.Database()
             try await database.write { db throws(ISO.`9075`.`3`.Error) in

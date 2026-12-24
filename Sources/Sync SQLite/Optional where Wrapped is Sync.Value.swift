@@ -44,9 +44,14 @@
             case (.boolean(let served)?, .integer(let own)?): own == (served ? 1 : 0)
             case (.integer(let served)?, .boolean(let own)?): served == (own ? 1 : 0)
             case (.integer(let served)?, .real(let own)?), (.real(let own)?, .integer(let served)?): Double(served) == own
-            case (.instant(let served)?, .instant(let own)?): Swift.abs(served.stamp - own.stamp) < 1_000
+            case (.instant(let served)?, .instant(let own)?): Self.isNear(served.stamp, own.stamp)
             default: self == row
             }
+        }
+
+        private static func isNear(_ served: Int64, _ own: Int64) -> Bool {
+            let (difference, isTooFar) = served.subtractingReportingOverflow(own)
+            return !isTooFar && difference.magnitude < 1_000
         }
     }
 
