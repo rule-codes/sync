@@ -32,7 +32,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/path", branch: "main"),
         .package(url: "https://github.com/rule-codes/source", branch: "main"),
         .package(url: "https://github.com/rule-codes/sql", branch: "main"),
-        .package(url: "https://github.com/rule-codes/sqlite", branch: "main"),
+        .package(url: "https://github.com/rule-codes/sqlite", branch: "main", traits: ["SQL"]),
         .package(url: "https://github.com/rule-codes/tagged", branch: "main"),
         .package(url: "https://github.com/rule-codes/time", branch: "main"),
     ],
