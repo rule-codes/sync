@@ -22,4 +22,6 @@
             .bool(Sync.Database.isApplying)
         }
     }
+
+    extension Sync.Database.Applying: Hashable {}
 #endif
