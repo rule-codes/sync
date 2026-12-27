@@ -123,6 +123,32 @@
             }
         }
 
+        @Test func `a child row is taken over with its parent, its field times and the columns added since`() async throws {
+            try await `Sync.Database Tests`.inside { folder in
+                let rows = """
+                    INSERT INTO "rulecodes_icloud_metadata" ("recordPrimaryKey", "recordType", "zoneName", "ownerName", "parentRecordPrimaryKey", "parentRecordType", "_lastKnownServerRecordAllFields", "userModificationTime", "_isDeleted")
+                    VALUES ('w', 'item', 'home', 'me', 'a', 'list', CAST('w:item|early|1' AS BLOB), 2000000000, 0);
+                    CREATE TABLE "rulecodes_icloud_fieldTimes" ("record" TEXT NOT NULL, "key" TEXT NOT NULL, "time" TEXT NOT NULL) STRICT;
+                    INSERT INTO "rulecodes_icloud_fieldTimes" VALUES ('w:item', 'listID', '3000000000');
+                    CREATE TABLE "rulecodes_icloud_recordTypes" ("tableName" TEXT NOT NULL PRIMARY KEY, "tableInfo" TEXT NOT NULL) STRICT;
+                    INSERT INTO "rulecodes_icloud_recordTypes" VALUES
+                    ('list', '[{"name":"id"},{"name":"title"},{"name":"done"},{"name":"image"}]'), ('item', '[{"name":"id"},{"name":"listID"}]');
+                    """
+                try await Self.write(folder, prefix: "rulecodes_icloud", rows)
+                let main = try `Sync.Database Tests`.open(folder)
+                try await main.write { db throws(ISO.`9075`.`3`.Error) in
+                    try db.execute(script: "INSERT INTO item (id, title, listID) VALUES ('w', 'mine', 'a')")
+                }
+                main.close()
+                let home = try await Self.home(folder)
+                let record = try await home.sync.records()["w:item"]
+                #expect(record?.place.parent == "a:list")
+                #expect(record?.place.chosen == Time.Instant(secondsSinceUnixEpoch: 3))
+                #expect(try await home.texts("SELECT count(*) FROM sync.sync_fields WHERE name = 'w:item' AND key = 'title'") == ["1"])
+                home.sync.database.close()
+            }
+        }
+
         @Test func `a database that never synced starts empty, and no file is made for it`() async throws {
             try await `Sync.Database Tests`.inside { folder in
                 let home = try await Self.home(folder)

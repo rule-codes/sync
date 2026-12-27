@@ -190,6 +190,28 @@
             for home in [one, two] { #expect(try await home.texts("SELECT title || listID FROM note") == ["oneb"]) }
         }
 
+        @Test func `a child whose parent is in another zone follows it there, also after a refused deletion`() async throws {
+            let home = try await Home()
+            try await home.run("INSERT INTO list (id) VALUES ('a')")
+            try await home.accept()
+            try await home.run("DELETE FROM list")
+            let changes = try await home.sync.store.changes(limit: .max)
+            try await home.run("INSERT INTO list (id) VALUES ('a')", at: 2)
+            try await home.sync.store.settle(changes.map { Sync.Outcome($0, answer: .refused(.reference(nil))) })
+            let shared = Sync.Zone(name: "shared", owner: .other("ben"))
+            let moment = Time.Instant(secondsSinceUnixEpoch: 9)
+            let parent = Sync.Record(
+                name: "a:list",
+                kind: "list",
+                place: Sync.Record.Place(zone: shared, parent: nil, chosen: moment),
+                fields: [:],
+                version: Sync.Record.Version(bytes: [Byte](utf8: "9"))
+            )
+            try await home.sync.store.apply(Sync.Batch(changes: [.save(Self.record("b:item", under: "a:list"))]))
+            try await home.sync.store.apply(Sync.Batch(changes: [.save(parent)]))
+            #expect(try await home.sync.records()["b:item"]?.place.zone == shared)
+        }
+
         @Test func `leaving an account keeps the rows, and the next one gets each of them once`() async throws {
             let home = try await Home()
             try await home.run("INSERT INTO list (id) VALUES ('a')")

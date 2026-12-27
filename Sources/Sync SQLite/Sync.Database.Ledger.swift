@@ -670,10 +670,11 @@
             in table: Sync.Database.Table,
             _ db: borrowing SQLite.Connection
         ) throws(ISO.`9075`.`3`.Error) -> Bool {
-            let values = Dictionary(columns.map { ($0.name, $0.value) }) { first, _ in first }
             for reference in table.references {
-                guard let value = values[reference.column], value != .null, let target = tables[reference.target] else { continue }
-                guard try db.holds("SELECT 1 FROM main.\(quote: target.name) WHERE \(quote: target.key) = \(value)") else { return false }
+                guard let target = tables[reference.target] else { continue }
+                for column in columns where column.name == reference.column && column.value != .null {
+                    guard try db.holds("SELECT 1 FROM main.\(quote: target.name) WHERE \(quote: target.key) = \(column.value)") else { return false }
+                }
             }
             return true
         }

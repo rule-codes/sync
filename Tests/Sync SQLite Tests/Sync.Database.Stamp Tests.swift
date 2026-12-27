@@ -43,12 +43,14 @@
             let due = Time.Instant(secondsSinceUnixEpoch: 86_400)
             let fields: [Sync.Field.Key: Sync.Value?] = [
                 "title": .text("one"), "color": .text("blue"), "rank": .integer(3), "due": .instant(due), "cover": .asset(Sync.Asset([Byte](utf8: "new"))),
+                "pinned": .boolean(true), "weight": .real(0.5),
             ]
             let later = Laws.record("l:later", ["title": .text("later")])
             try await home.sync.store.apply(Sync.Batch(changes: [.save(Laws.record("a:list", fields)), .save(Laws.record("b:list", ["color": nil])), .save(later)]))
             try await home.run("UPDATE list SET title = 'two' WHERE id = 'a'", at: 2)
             guard case .save(let sent)? = try await home.changes().first else { throw Sync.Unavailable(reason: "nothing is sent") }
             #expect(sent["title"] == .text("two") && sent["color"] == .text("blue") && sent["rank"] == .integer(3) && sent["due"] == .instant(due))
+            #expect(sent["pinned"] == .boolean(true) && sent["weight"] == .real(0.5))
             #expect(try await home.sync.records()["l:later"] == nil)
             try await home.sync.database.write { db throws(ISO.`9075`.`3`.Error) in try db.execute(script: Self.migration) }
             let wide = try await Self.wide(home)
