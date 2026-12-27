@@ -10,6 +10,9 @@
     import Sync_Test_Support
     import Testing
 
+    import Foundation
+    import Path
+
     @Suite struct `Sync.Database.Error Tests` {
         @Table("a:b") struct Colon {
             let id: String
@@ -64,6 +67,52 @@
                 #"CREATE TABLE "one" ("id" TEXT NOT NULL PRIMARY KEY, "twoID" TEXT REFERENCES "two"("id") ON DELETE CASCADE); CREATE TABLE "two" ("id" TEXT NOT NULL PRIMARY KEY, "oneID" TEXT REFERENCES "one"("id") ON DELETE CASCADE)"#
             #expect(try await Self.failure(Self.list + both, One.self, Two.self) == .cycle)
             #expect(try await Self.failure(Self.list + #"CREATE TABLE "one" ("id" TEXT NOT NULL PRIMARY KEY, "twoID" TEXT REFERENCES "one"("id") ON DELETE CASCADE)"#, One.self) == .cycle)
+        }
+
+        @Table("both") struct Both {
+            let id: String
+            var oneID: String?
+            var listID: String?
+        }
+
+        @Table("loop") struct Loop {
+            let id: String
+            var bothID: String?
+        }
+
+        @Table("list") struct List {
+            let id: String
+        }
+
+        @Test func `a cycle through a table with two foreign keys is refused`() async throws {
+            let script =
+                Self.list + #"""
+                    CREATE TABLE "both" ("id" TEXT NOT NULL PRIMARY KEY, "oneID" TEXT REFERENCES "loop"("id") ON DELETE CASCADE, "listID" TEXT REFERENCES "list"("id") ON DELETE CASCADE);
+                    CREATE TABLE "loop" ("id" TEXT NOT NULL PRIMARY KEY, "bothID" TEXT REFERENCES "both"("id") ON DELETE CASCADE)
+                    """#
+            #expect(try await Self.failure(script, List.self, Both.self, Loop.self) == .cycle)
+        }
+
+        @Test func `a schema that cannot be read is an error of the database`() async throws {
+            let error = try await Self.failure(Self.list + "PRAGMA writable_schema = ON; UPDATE sqlite_master SET sql = 'none' WHERE name = 'list'; PRAGMA writable_schema = RESET", List.self)
+            guard case .database(.diagnostic(let diagnostic))? = error else {
+                Issue.record("the error is \(String(describing: error))")
+                return
+            }
+            #expect(diagnostic.message.contains("malformed"))
+        }
+
+        @Test func `a store whose own file cannot be opened is an error of the database`() async throws {
+            try await `Sync.Database Tests`.inside { folder in
+                try FileManager.default.createDirectory(atPath: folder + "/.app.sqlite.sync", withIntermediateDirectories: false)
+                let database = try SQLite.Database(path: .init(validating: folder + "/app.sqlite"))
+                let error = await #expect(throws: Sync.Database.Error.self) { try await Home(database) }
+                guard case .database? = error else {
+                    Issue.record("the error is \(String(describing: error))")
+                    return
+                }
+                database.close()
+            }
         }
     }
 #endif

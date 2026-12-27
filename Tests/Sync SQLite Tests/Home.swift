@@ -33,6 +33,10 @@
         }
     }
 
+    extension Sync.Database {
+        func apply(_ records: [Sync.Record]) async throws { try await store.apply(Sync.Batch(changes: records.map { .save($0) })) }
+    }
+
     extension Home {
         static let parents = ["item": "listID", "part": "itemID", "note": "listID", "tag": "listID"]
 
@@ -58,6 +62,8 @@
                 }
             }
         }
+
+        func apply(_ records: [Sync.Record]) async throws { try await sync.apply(records) }
 
         func changes() async throws -> [Sync.Change] { try await sync.store.changes(limit: .max).map(\.change) }
 

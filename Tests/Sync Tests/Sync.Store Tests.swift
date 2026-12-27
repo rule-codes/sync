@@ -20,6 +20,22 @@ import Testing
         await #expect(throws: Sync.Unavailable(reason: "the disk is full")) { try await device.push() }
     }
 
+    @Test(arguments: ["-1", "none", "99999999999999999999", ""])
+    func `a position the service never gave starts from the first record`(position: String) async throws {
+        let (memory, service) = (Sync.Memory(rules: Sync.Laws.rules), Sync.Service())
+        let device = Sync.Device(store: memory.store, service: service, account: "ada")
+        try await memory.write(.save("a:list", "list"), at: Time.Instant(secondsSinceUnixEpoch: 1))
+        try await device.sync()
+        let batch = await service.pull(after: Sync.Position(bytes: [Byte](utf8: position)), for: "ada")
+        #expect(batch.changes.map(\.id.name) == ["a:list"])
+    }
+
+    @Test func `a memory gives no more changes than asked for`() async throws {
+        let memory = Sync.Memory(rules: Sync.Laws.rules)
+        for name: Sync.Record.Name in ["a:list", "b:list", "c:list"] { try await memory.write(.save(name, "list"), at: Time.Instant(secondsSinceUnixEpoch: 1)) }
+        for (limit, count): (Cardinal, Int) in [(0, 0), (2, 2), (3, 3), (.max, 3)] { #expect(try await memory.store.changes(limit: limit).count == count) }
+    }
+
     @Test func `an operation nobody answers is unavailable, in a store and in sharing`() {
         let error = Interface.Unimplemented.Error(
             interface: "Sharing",

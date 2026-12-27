@@ -24,7 +24,7 @@ extension Sync.Laws {
                     throw Violation(law, found: error.reason)
                 }
             }
-            try await check(law, [device("ada"), device("ada"), device("ben")], service)
+            try await check(law, device("ada"), device("ada"), device("ben"))
             return nil
         } catch {
             return error
@@ -33,8 +33,7 @@ extension Sync.Laws {
 
     static func moment(_ second: Int64) -> Time.Instant { Time.Instant(secondsSinceUnixEpoch: second) }
 
-    static func check(_ law: Law, _ devices: [Party], _ service: Sync.Service) async throws(Violation) {
-        let (one, two, ben) = (devices[0], devices[1], devices[2])
+    static func check(_ law: Law, _ one: Party, _ two: Party, _ ben: Party) async throws(Violation) {
         switch law {
         case .edits: try await edits(one, two)
         case .newest: try await newest(one, two)

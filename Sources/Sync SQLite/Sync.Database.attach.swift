@@ -22,8 +22,8 @@
             repeat (each Private).Definition.Primary: SQL.Columns.Writable
         {
             var found: [Table] = []
-            for table in repeat each tables { found.append(Table(table, isPrivate: false)) }
-            for table in repeat each privates { found.append(Table(table, isPrivate: true)) }
+            repeat found.append(Table(each tables, isPrivate: false))
+            repeat found.append(Table(each privates, isPrivate: true))
             try await self.init(database, tables: found, home: home, inheriting: inheritance, now: now)
         }
 
@@ -80,13 +80,16 @@
                     return .failure(error)
                 }
             }
-            return try result.get()
+            switch result {
+            case .success(let value): return value
+            case .failure(let error): throw error
+            }
         }
     }
 
     extension Sync.Database {
         public static func attach(_ connection: borrowing SQLite.Connection) throws(ISO.`9075`.`3`.Error) {
-            let main = try connection.texts(#"SELECT "file" FROM pragma_database_list WHERE "name" = 'main'"#).first ?? ""
+            let main = try connection.texts(#"SELECT "file" FROM pragma_database_list WHERE "name" = 'main'"#).joined()
             guard try !connection.holds(#"SELECT 1 FROM pragma_database_list WHERE "name" = 'sync'"#) else { return }
             try connection.run(#"ATTACH DATABASE \#(.text(main.isEmpty ? ":memory:" : path(beside: main))) AS "sync""#)
             guard !main.isEmpty else { return }
@@ -99,8 +102,13 @@
         }
 
         private static func path(beside main: String) -> String {
-            guard let slash = main.lastIndex(where: { $0 == "/" || $0 == "\\" }) else { return ".\(main).sync" }
-            return "\(main[...slash]).\(main[main.index(after: slash)...]).sync"
+            let (folder, file) = parts(of: main)
+            return "\(folder).\(file).sync"
+        }
+
+        static func parts(of main: String) -> (folder: Substring, file: String) {
+            let file = main.reversed().prefix { $0 != "/" && $0 != "\\" }
+            return (main.dropLast(file.count), String(file.reversed()))
         }
     }
 #endif

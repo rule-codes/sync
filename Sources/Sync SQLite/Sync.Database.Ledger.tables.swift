@@ -11,8 +11,7 @@
             for trigger in try db.texts("SELECT \"name\" FROM sqlite_temp_master WHERE \"type\" = 'trigger' AND \"name\" LIKE 'sync\\_%' ESCAPE '\\'") {
                 try db.run("DROP TRIGGER temp.\(quote: trigger)")
             }
-            for name in names {
-                guard let table = tables[name] else { continue }
+            for table in ordered {
                 try db.run(inserting(table))
                 try db.run(updating(table))
                 try db.run(renaming(table))

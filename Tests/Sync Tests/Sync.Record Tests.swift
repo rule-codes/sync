@@ -69,6 +69,14 @@ import Time
         #expect(record.version == nil && record.id.zone.owner == .other("ben"))
     }
 
+    @Test func `a place is chosen after the one before it, and at the last instant there is none later`() throws {
+        let place = Sync.Record.Place(zone: Self.home, parent: "p", chosen: Self.moment(5))
+        #expect(place.after(Self.moment(4)) == place)
+        #expect(place.after(Self.moment(5)).chosen == Self.moment(5).advanced(by: .nanoseconds(1)))
+        let last = try Time.Instant(secondsSinceUnixEpoch: .max, nanosecondFraction: 999_999_999)
+        #expect(place.after(last) == Sync.Record.Place(zone: Self.home, parent: "p", chosen: last))
+    }
+
     @Test func `an unread asset takes the bytes of the same asset, and else keeps the last ones`() {
         let (one, two) = (Sync.Asset([Byte](utf8: "one")), Sync.Asset([Byte](utf8: "two")))
         let unread = Sync.Asset(digest: one.digest, content: .unread(last: nil))

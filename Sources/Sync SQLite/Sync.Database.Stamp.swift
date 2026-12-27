@@ -46,10 +46,10 @@
             Self.where { $0.name.eq(name.underlying) && $0.isWaiting.eq(isWaiting) }
         }
 
-        func field(of row: [String: Sync.Value?]) -> Sync.Field? {
+        func field(of row: [String: Sync.Value?]?) -> Sync.Field? {
             let moment = Time.Instant(stamp: edited)
             guard let form else {
-                guard let value = row[key] else { return nil }
+                guard let value = row?[key] else { return nil }
                 guard let digest = digest.flatMap(NIST.FIPS.`180`.Digest.init(bytes:)), case .asset(let asset)? = value else { return Sync.Field(value, edited: moment) }
                 return Sync.Field(.asset(Sync.Asset(digest: digest, content: asset.content)), edited: moment)
             }
@@ -61,7 +61,7 @@
                 case .integer: integer.map { .integer($0) }
                 case .real: real.map { .real($0) }
                 case .text: text.map { .text($0) }
-                case .read, .unread: asset(form, last: bytes ?? Self.bytes(row[key]))
+                case .read, .unread: asset(form, last: bytes ?? Self.bytes(row?[key]))
                 }
             return Sync.Field(value, edited: moment)
         }

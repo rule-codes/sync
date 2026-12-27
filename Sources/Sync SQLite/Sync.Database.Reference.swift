@@ -4,7 +4,6 @@
 
     extension Sync.Database {
         struct Reference: Sendable {
-            let table: String
             let column: String
             let target: String
             let action: SQLite.Pragma.Foreign.Key.Action

@@ -15,7 +15,7 @@ extension Sync {
 }
 
 extension Sync.Device {
-    public static let rounds = 32
+    public static var rounds: Int { 32 }
 
     public var sharing: Sync.Sharing { service.sharing(for: account) }
 

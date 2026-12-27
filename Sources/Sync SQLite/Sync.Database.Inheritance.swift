@@ -22,15 +22,14 @@
         static let schema = "inherited"
 
         func path(beside main: String) -> String {
-            let start = main.lastIndex { $0 == "/" || $0 == "\\" }.map { main.index(after: $0) } ?? main.startIndex
-            let file = main[start...]
-            let name = file.lastIndex(of: ".").flatMap { $0 == file.startIndex ? nil : file[..<$0] } ?? file
-            return "\(main[..<start]).\(name).metadata\(container.map { "-\($0)" } ?? "").sqlite"
+            let (folder, file) = Sync.Database.parts(of: main)
+            let stem = String(file.reversed().drop { $0 != "." }.dropFirst().reversed())
+            return "\(folder).\(stem.isEmpty ? file : stem).metadata\(container.map { "-\($0)" } ?? "").sqlite"
         }
 
         func open(on connection: borrowing SQLite.Connection) throws(ISO.`9075`.`3`.Error) -> Bool {
             guard try !connection.holds("SELECT 1 FROM pragma_database_list WHERE \"name\" = \(.text(Self.schema))") else { return true }
-            let main = try connection.texts(#"SELECT "file" FROM pragma_database_list WHERE "name" = 'main'"#).first ?? ""
+            let main = try connection.texts(#"SELECT "file" FROM pragma_database_list WHERE "name" = 'main'"#).joined()
             guard !main.isEmpty, try !Self.isDone(connection) else { return false }
             let path = path(beside: main)
             do throws(Path::Path.Error) {

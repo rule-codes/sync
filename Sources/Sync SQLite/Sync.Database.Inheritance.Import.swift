@@ -136,7 +136,7 @@
             let place = chosen.map { Sync.Record.Place(zone: id.zone, parent: parent, chosen: $0) } ?? Sync.Record.Place(root: id.zone)
             let version = served?.id == id ? served?.version : nil
             let record = ledger.taken(Sync.Record(name: id.name, kind: Sync.Record.Kind(_unchecked: row.kind), place: place, fields: fields, version: version))
-            try ledger.enter(record, key: row.key, db)
+            try ledger.enter(record, key: row.key, in: table, db)
             for (key, field) in late {
                 try Sync.Database.Stamp.insert { Sync.Database.Stamp(field, key, of: id.name, isKept: true) }.execute(db)
             }

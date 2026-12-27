@@ -20,6 +20,10 @@ extension Sync.Record {
 
 extension Sync.Record.Place {
     public func after(_ moment: Time.Instant) -> Self {
-        Self(zone: zone, parent: parent, chosen: max(chosen, moment.advanced(by: .nanoseconds(1))))
+        do throws(Time.Instant.Error) {
+            return Self(zone: zone, parent: parent, chosen: max(chosen, try moment.advanced(exactly: .nanoseconds(1))))
+        } catch {
+            return Self(zone: zone, parent: parent, chosen: moment)
+        }
     }
 }

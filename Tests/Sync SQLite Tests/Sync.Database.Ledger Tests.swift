@@ -225,5 +225,32 @@
             try await home.sync.store.account(.left(.removed))
             #expect(try await home.texts("SELECT id FROM list UNION ALL SELECT id FROM item").isEmpty)
         }
+
+        @Test func `a limit of none gives no changes`() async throws {
+            let home = try await Home()
+            try await home.run("INSERT INTO list (id) VALUES ('a')")
+            #expect(try await home.sync.store.changes(limit: 0).isEmpty)
+        }
+
+        @Table("word") struct Word {
+            let id: String
+        }
+
+        @Test func `a table of a key alone is sent and received`() async throws {
+            let database = try SQLite.Database()
+            try await database.write { db throws(ISO.`9075`.`3`.Error) in try db.execute(script: Schema.tables + #"CREATE TABLE "word" ("id" TEXT NOT NULL PRIMARY KEY) STRICT"#) }
+            let sync = try await Sync.Database(
+                database,
+                tables: Schema.List.self,
+                Word.self,
+                privates: Schema.Note.self,
+                home: Sync.Laws.rules.home,
+                now: { Time.Instant(secondsSinceUnixEpoch: 1) }
+            )
+            try await database.write(transaction: .opened) { db throws(ISO.`9075`.`3`.Error) in _ = try db.execute("INSERT INTO word VALUES ('a')") }
+            try await sync.apply([Self.record("b:word")])
+            #expect(try await sync.store.changes(limit: .max).map(\.change.id.name) == ["a:word"])
+            #expect(try await Set(sync.records().keys) == ["a:word", "b:word"])
+        }
     }
 #endif

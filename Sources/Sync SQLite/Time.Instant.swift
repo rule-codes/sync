@@ -3,9 +3,7 @@
 
     extension Time.Instant {
         var stamp: Int64 {
-            let (seconds, isOver) = seconds.multipliedReportingOverflow(by: 1_000_000_000)
-            guard !isOver else { return self.seconds < 0 ? .min : .max }
-            return seconds + Int64(nanoseconds)
+            Int64(clamping: Int128(seconds) * 1_000_000_000 + Int128(nanoseconds))
         }
 
         init(stamp: Int64) {
