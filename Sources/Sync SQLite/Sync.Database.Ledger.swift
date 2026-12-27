@@ -154,7 +154,7 @@
                         if let value = row?[key.underlying] { fields[key] = Sync.Field(value, edited: field.edited) }
                     }
                     let last = Sync.Record(name: whole.name, kind: whole.kind, place: whole.place, fields: fields, version: whole.version)
-                    _ = try update(last, to: whole, db)
+                    _ = try update(last, to: whole, in: table, db)
                 }
             }
         }
@@ -341,22 +341,22 @@
                 return nil
             }
             guard !isRemoved || entry.id != served.id else { return nil }
+            guard let table = tables[served.kind.underlying] else { return waiting }
             let own = try record(entry, db)
             var merged = served.merged(with: own)
-            let table = try table(for: merged, db)
-            let isWaiting = table == nil
+            let isWaiting = try self.table(for: merged, db) == nil
             if isWaiting {
                 let version = served.id == own.id ? served.version : own.version
                 merged = Sync.Record(name: served.name, kind: served.kind, place: own.place, fields: merged.fields, version: version)
             }
-            if let table, try !refers(merged, in: table, db) {
+            if !isWaiting, try !refers(merged, in: table, db) {
                 let isUnsent = waiting.isUnsent || entry.position != nil && !merged.agrees(with: served)
                 let revision = isUnsent ? try next(db) : 0
                 for child in try children(of: entry.name, db) { try suspend(child, db) }
                 try erase(entry, db)
                 return Sync.Database.Waiting(record: merged, position: isUnsent ? revision : nil, revision: revision)
             }
-            guard try update(own, to: merged, db) else { return waiting }
+            guard try update(own, to: merged, in: table, db) else { return waiting }
             if merged.agrees(with: served), !waiting.isUnsent {
                 try dequeue(served.name, db)
             } else if entry.position == nil, !isWaiting || merged.fields != served.fields {
@@ -490,7 +490,7 @@
             let blank = own.fields.mapValues { Sync.Field(nil, edited: $0.edited) }
             let fields = served.fields.merging(blank) { served, _ in served }
             let whole = Sync.Record(name: served.name, kind: served.kind, place: served.place, fields: fields, version: served.version)
-            if try table(for: whole, db) != nil, try update(own, to: whole, db) { return try dequeue(served.name, db) }
+            if let table = try table(for: whole, db), try update(own, to: whole, in: table, db) { return try dequeue(served.name, db) }
             try forget(entry, db)
             try wait(Sync.Database.Waiting(record: served), db)
         }
@@ -644,8 +644,12 @@
             try Sync.Database.Stamp.insert { Sync.Database.Stamp(field, key, of: record.name, isKept: isKept) }.execute(db)
         }
 
-        func update(_ last: Sync.Record, to record: Sync.Record, _ db: borrowing SQLite.Connection) throws(ISO.`9075`.`3`.Error) -> Bool {
-            guard let table = tables[record.kind.underlying] else { return false }
+        func update(
+            _ last: Sync.Record,
+            to record: Sync.Record,
+            in table: Sync.Database.Table,
+            _ db: borrowing SQLite.Connection
+        ) throws(ISO.`9075`.`3`.Error) -> Bool {
             var columns: [(name: String, value: ISO.`9075`.`2`.Value)] = []
             if let parent = table.parent, record.place.parent != last.place.parent {
                 columns.append((parent.column, record.place.parent.map { .text(key(of: $0, parent.target)) } ?? .null))
