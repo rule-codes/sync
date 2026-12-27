@@ -167,7 +167,7 @@
             try await `Sync.Database Tests`.inside { folder in
                 let home = try await Self.home(folder)
                 #expect(try await home.sent().isEmpty)
-                #expect(try await home.texts("SELECT count(*) FROM pragma_database_list WHERE name = 'inherited'") == ["0"])
+                #expect(try await !Self.isAttached(home))
                 #expect(!FileManager.default.fileExists(atPath: folder + "/.app.metadata-box.sqlite"))
                 home.sync.database.close()
             }
@@ -211,6 +211,12 @@
             return failure
         }
 
+        static func isAttached(_ home: Home) async throws -> Bool {
+            try await home.sync.database.write { db throws(ISO.`9075`.`3`.Error) in
+                try !db.fetchAll("SELECT 1 FROM pragma_database_list WHERE name = 'inherited'") { _ in () }.isEmpty
+            }
+        }
+
         static let position = Sync.Position(bytes: [Byte](utf8: "2=p,3=s"))
 
         @Test func `a record and a share that cannot be read are passed over, and the row is sent as it is`() async throws {
@@ -234,7 +240,7 @@
                 }
                 let home = try await Home(database, inheriting: Sync.Database.Inheritance(container: "box", archive: Self.archive))
                 #expect(await home.records()["a:list"]?.version != nil)
-                #expect(try await home.texts("SELECT count(*) FROM pragma_database_list WHERE name = 'inherited'") == ["0"])
+                #expect(try await !Self.isAttached(home))
                 database.close()
             }
         }
@@ -318,6 +324,10 @@
             }
             try await Self.inherit(Self.row("a", "a:list|theirs|1|image=new"), setup) { home async throws in
                 #expect(try await home.sync.store.position() == nil)
+            }
+            let types = Self.types + #"INSERT INTO "rulecodes_icloud_recordTypes" VALUES ('list', '[{"name":"id"},{"name":"done"},{"name":"image"}]');"#
+            try await Self.inherit(Self.row("a", "a:list|theirs|1"), types) { home async throws in
+                #expect(try await home.texts("SELECT title FROM list WHERE id = 'a'") == ["theirs"])
             }
         }
 

@@ -122,11 +122,11 @@
             let home = try await Home()
             let narrow = try await Sync.Database(home.sync.database, tables: Schema.List.self, privates: Schema.Note.self, home: Batch.home, now: { home.moment.now })
             let root = Batch.record("a:list", in: Batch.shared, at: 1)
-            let below = Batch.record("t:tag", in: Batch.shared, under: "a:list", at: 1)
-            try await narrow.store.apply(Sync.Batch(changes: [.save(root), .save(below)], shares: [Sync.Share(root: root.id, access: .read)]))
+            let (child, below) = (Batch.record("b:item", in: Batch.shared, under: "a:list", at: 1), Batch.record("c:part", in: Batch.shared, under: "b:item", at: 1))
+            try await narrow.store.apply(Sync.Batch(changes: [.save(root), .save(child), .save(below)], shares: [Sync.Share(root: root.id, access: .read)]))
             let again = try await Home(home.sync.database)
-            #expect(await again.records()["t:tag"] != nil)
-            let error = await #expect(throws: ISO.`9075`.`3`.Error.self) { try await again.run("UPDATE tag SET title = 'mine'") }
+            #expect(await again.records()["c:part"] != nil)
+            let error = await #expect(throws: ISO.`9075`.`3`.Error.self) { try await again.run("UPDATE part SET title = 'mine'") }
             #expect("\(try #require(error))".contains(Sync.Database.Abort.permission.rawValue))
         }
 
@@ -253,6 +253,8 @@
             await #expect(throws: Sync.Sharing.Refusal.kept) { try await sharing.share(id("n:note"), access: .read) }
             await #expect(throws: Sync.Sharing.Refusal.unknown) { try await sharing.share(id("z:list"), access: .read) }
             _ = try await sharing.share(id("a:list"), access: .read)
+            try await sharing.end(id("a:list"))
+            await #expect(throws: Sync.Sharing.Refusal.unshared) { try await device.sharing.end(id("a:list")) }
         }
 
         @Test func `a record is named by its key and its table`() {

@@ -21,6 +21,11 @@
             var title: String?
             var markID: String?
         }
+
+        @Table("pin") struct Pin: Hashable, Sendable {
+            let id: String
+            var markID: String?
+        }
     }
 
     extension Linked {
@@ -28,6 +33,7 @@
             CREATE TABLE "mark" ("id" TEXT NOT NULL PRIMARY KEY, "title" TEXT, "itemID" TEXT REFERENCES "item"("id") ON DELETE CASCADE,
             "tagID" TEXT REFERENCES "tag"("id") ON DELETE CASCADE) STRICT;
             CREATE TABLE "remark" ("id" TEXT NOT NULL PRIMARY KEY, "title" TEXT, "markID" TEXT REFERENCES "mark"("id") ON DELETE CASCADE) STRICT;
+            CREATE TABLE "pin" ("id" TEXT NOT NULL PRIMARY KEY, "markID" TEXT REFERENCES "mark"("id") ON DELETE SET NULL) STRICT;
             """
 
         static func open(_ moment: Moment, _ database: SQLite.Database? = nil) async throws -> Sync.Database {
@@ -40,6 +46,7 @@
                 Schema.Tag.self,
                 Mark.self,
                 Remark.self,
+                Pin.self,
                 privates: Schema.Note.self,
                 home: Sync.Laws.rules.home,
                 now: { moment.now }

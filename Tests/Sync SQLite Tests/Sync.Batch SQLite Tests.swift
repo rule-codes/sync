@@ -114,6 +114,38 @@
             #expect(try await sync.records()["m:mark"]?["title"] == .text("mine"))
         }
 
+        @Test func `an edit of a row that is set aside is sent after the edits made before it`() async throws {
+            let moment = Moment()
+            let sync = try await Linked.open(moment)
+            let fields: [Sync.Field.Key: Sync.Value?] = ["id": .text("m"), "itemID": .text("i"), "tagID": .text("t")]
+            try await sync.apply([Ledger.record("i:item"), Ledger.record("t:tag"), Ledger.record("m:mark", fields)])
+            for statement: ISO.`9075`.`2`.Fragment in ["INSERT INTO list (id) VALUES ('z')", "UPDATE mark SET title = 'mine'"] {
+                moment.set(3)
+                try await sync.database.write(transaction: .opened) { db throws(ISO.`9075`.`3`.Error) in _ = try db.execute(statement) }
+                #expect(try await !sync.store.changes(limit: .max).isEmpty)
+            }
+            try await sync.apply([Ledger.record("m:mark", at: 2, fields.merging(["tagID": .text("u")]) { $1 })])
+            #expect(try await sync.store.changes(limit: .max).map(\.change.id.name) == ["z:list", "m:mark"])
+        }
+
+        @Test func `a child that a deletion would set free waits with its parent, and is still under it after`() async throws {
+            let sync = try await Linked.open(Moment())
+            let fields: [Sync.Field.Key: Sync.Value?] = ["id": .text("m"), "itemID": .text("i"), "tagID": .text("t")]
+            let rows = [Ledger.record("t:tag"), Ledger.record("m:mark", fields), Ledger.record("p:pin", under: "m:mark")]
+            try await sync.apply([Ledger.record("i:item")] + rows)
+            try await sync.apply([Ledger.record("m:mark", at: 2, fields.merging(["tagID": .text("u")]) { $1 })])
+            #expect(try await Set(sync.records().keys) == ["i:item", "t:tag"])
+            try await sync.apply([Ledger.record("u:tag")])
+            #expect(try await sync.records()["p:pin"]?["markID"] == .text("m"))
+            let left = try await sync.database.read { db throws(ISO.`9075`.`3`.Error) in try Linked.Pin.all.fetch.all(db) }
+            #expect(left == [Linked.Pin(id: "p", markID: "m")])
+            try await sync.store.apply(Sync.Batch(changes: [.delete(Sync.Record.ID(name: "i:item", zone: Self.home))]))
+            #expect(try await Set(sync.records().keys) == ["t:tag", "u:tag"])
+            try await sync.apply([Ledger.record("i:item", at: 2)])
+            let back = try await sync.database.read { db throws(ISO.`9075`.`3`.Error) in try Linked.Pin.all.fetch.all(db) }
+            #expect(back == left)
+        }
+
         @Test func `a deleted row sets aside the rows that need it, with their children`() async throws {
             let sync = try await Linked.open(Moment())
             let mark = Ledger.record("m:mark", ["id": .text("m"), "itemID": .text("i"), "tagID": .text("t")])
@@ -149,11 +181,12 @@
             let home = try await Home()
             let (root, child) = (Self.record("a:list", in: Self.shared, at: 1), Self.record("b:item", in: Self.shared, under: "a:list", at: 1))
             try await home.apply([root, child, Ledger.record("m:list")])
-            try await home.sync.store.apply(Sync.Batch(shares: [Sync.Share(root: root.id, access: .write)]))
+            try await home.sync.store.apply(Sync.Batch(shares: [Sync.Share(root: root.id, access: .write), Sync.Share(root: Sync.Record.ID(name: "z:list", zone: Self.shared), access: .read)]))
             for id in [child.id, Sync.Record.ID(name: "m:list", zone: Self.home), Sync.Record.ID(name: "z:list", zone: Self.shared)] {
                 try await home.sync.store.apply(Sync.Batch(changes: [.leave(id)]))
                 #expect(await home.records().count == 3)
             }
+            #expect(try await home.sync.shares().map(\.root) == [root.id])
             try await home.sync.store.apply(Sync.Batch(changes: [.leave(Sync.Record.ID(name: "a:list", zone: Sync.Zone(name: "home", owner: .other("eve"))))]))
             #expect(await home.records().count == 3)
             try await home.sync.store.apply(Sync.Batch(changes: [.leave(root.id)]))
@@ -196,6 +229,7 @@
             #expect(try await narrow.store.changes(limit: .max).isEmpty)
             let again = try await Home(home.sync.database)
             #expect(await again.records()["t:tag"]?["title"] == .text("two"))
+            #expect(try await again.sent().isEmpty)
         }
 
         @Test func `a deletion of a kind the database no longer has is taken`() async throws {
@@ -372,7 +406,7 @@
             let unread = Sync.Asset(digest: Sync.Asset(new).digest, content: .unread(last: old))
             for asset in [Sync.Asset(new), unread] {
                 try await home.apply([Ledger.record("b:item", under: "a:list", ["image": .asset(asset)])])
-                try await home.sync.store.apply(Sync.Batch(losses: [Self.home: .reset]))
+                for _ in 0..<2 { try await home.sync.store.apply(Sync.Batch(losses: [Self.home: .reset])) }
                 guard case .save(let sent)? = try await home.changes().first, case .asset(let found)? = sent["image"] else { throw Sync.Unavailable(reason: "no asset is sent") }
                 #expect(found.digest == asset.digest && found.content == asset.content)
                 try await home.sync.store.apply(Sync.Batch(losses: [Self.home: .deleted]))

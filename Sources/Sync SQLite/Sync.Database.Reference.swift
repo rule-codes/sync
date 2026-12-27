@@ -16,8 +16,8 @@
         var isDetaching: Bool { action == .setNull || action == .setDefault }
 
         func value(_ key: String) -> Sync.Value {
-            guard isInteger, let number = Int64(key) else { return .text(key) }
-            return .integer(number)
+            if isInteger, let number = Int64(key) { return .integer(number) }
+            return .text(key)
         }
     }
 #endif

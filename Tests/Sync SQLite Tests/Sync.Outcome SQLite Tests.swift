@@ -88,13 +88,15 @@
         @Test func `a row an answer moves under a root shared to read cannot be written any more`() async throws {
             let home = try await Home()
             let root = Batch.record("s:list", in: Batch.shared, at: 1)
-            try await home.sync.store.apply(Sync.Batch(changes: [.save(Ledger.record("b:item")), .save(root)], shares: [Sync.Share(root: root.id, access: .read)]))
+            try await home.sync.store.apply(
+                Sync.Batch(changes: [.save(Ledger.record("b:item")), .save(Ledger.record("c:part", under: "b:item")), .save(root)], shares: [Sync.Share(root: root.id, access: .read)])
+            )
             try await home.run("UPDATE item SET title = 'mine'", at: 2)
             let changes = try await home.sync.store.changes(limit: .max)
             let served = Batch.record("b:item", in: Batch.shared, under: "s:list", at: 3)
             try await home.sync.store.settle(changes.map { Sync.Outcome($0, answer: .refused(.changed(served))) })
             #expect(await home.records()["b:item"]?.place.parent == "s:list")
-            await #expect(throws: ISO.`9075`.`3`.Error.self) { try await home.run("UPDATE item SET title = 'again'", at: 4) }
+            await #expect(throws: ISO.`9075`.`3`.Error.self) { try await home.run("UPDATE part SET title = 'again'", at: 4) }
         }
 
         @Test func `a change refused for a newer record merges with it`() async throws {

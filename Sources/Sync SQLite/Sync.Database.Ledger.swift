@@ -73,7 +73,7 @@
         private static func references(of table: String, _ db: borrowing SQLite.Connection) throws(ISO.`9075`.`3`.Error) -> [Sync.Database.Reference] {
             try db.fetchAll(
                 """
-                SELECT f."from", f."table", f."on_delete", c."dflt_value", c."type"
+                SELECT f."from", f."table", f."on_delete", c."dflt_value", c."type" LIKE '%INT%'
                 FROM pragma_foreign_key_list(\(.text(table))) AS f JOIN pragma_table_info(\(.text(table))) AS c ON c."name" = f."from"
                 ORDER BY f."id", f."seq"
                 """
@@ -82,8 +82,7 @@
                     let action = SQLite.Pragma.Foreign.Key.Action(rawValue: found)
                 else { throw .decoding("a foreign key") }
                 let fallback: String? = if case .text(let text) = try row.value(at: 3) { text } else { nil }
-                let isInteger = if case .text(let type) = try row.value(at: 4) { type.uppercased().contains("INT") } else { false }
-                return Sync.Database.Reference(column: column, target: target, action: action, fallback: fallback, isInteger: isInteger)
+                return Sync.Database.Reference(column: column, target: target, action: action, fallback: fallback, isInteger: try row.value(at: 4) == .int(1))
             }
         }
 
@@ -325,10 +324,10 @@
 
         private func place(of record: Sync.Record) -> (Int, String) { (rank[record.kind.underlying] ?? .max, record.name.underlying) }
 
-        func stands(_ record: Sync.Record, _ db: borrowing SQLite.Connection) throws(ISO.`9075`.`3`.Error) -> Bool {
-            guard tables[record.kind.underlying] != nil else { return false }
-            guard let parent = record.place.parent else { return true }
-            return try entry(parent, db).map { $0.kind == rules.parents[record.kind]?.underlying } ?? false
+        func table(for record: Sync.Record, _ db: borrowing SQLite.Connection) throws(ISO.`9075`.`3`.Error) -> Sync.Database.Table? {
+            guard let parent = record.place.parent else { return tables[record.kind.underlying] }
+            guard let above = try entry(parent, db), above.kind == rules.parents[record.kind]?.underlying else { return nil }
+            return tables[record.kind.underlying]
         }
 
         func absorb(_ waiting: Sync.Database.Waiting, _ db: borrowing SQLite.Connection) throws(ISO.`9075`.`3`.Error) -> Sync.Database.Waiting? {
@@ -344,13 +343,13 @@
             guard !isRemoved || entry.id != served.id else { return nil }
             let own = try record(entry, db)
             var merged = served.merged(with: own)
-            let isWaiting = try !stands(merged, db)
+            let table = try table(for: merged, db)
+            let isWaiting = table == nil
             if isWaiting {
                 let version = served.id == own.id ? served.version : own.version
                 merged = Sync.Record(name: served.name, kind: served.kind, place: own.place, fields: merged.fields, version: version)
             }
-            let isComplete = try refers(merged, db)
-            guard isWaiting || isComplete else {
+            if let table, try !refers(merged, in: table, db) {
                 let isUnsent = waiting.isUnsent || entry.position != nil && !merged.agrees(with: served)
                 let revision = isUnsent ? try next(db) : 0
                 for child in try children(of: entry.name, db) { try suspend(child, db) }
@@ -368,33 +367,28 @@
         }
 
         private func follow(_ db: borrowing SQLite.Connection) throws(ISO.`9075`.`3`.Error) {
-            var isMoving = true
-            while isMoving {
-                isMoving = false
-                let apart = try db.texts(
-                    #"""
-                    SELECT c."name" FROM "sync_records" AS c JOIN "sync_records" AS p ON p."name" = c."parent"
-                    WHERE c."zone" <> p."zone" OR c."owner" IS NOT p."owner" ORDER BY c."name"
-                    """#
-                )
-                for name in apart { isMoving = try follow(Sync.Record.Name(_unchecked: name), db) || isMoving }
-            }
+            let apart = try db.texts(
+                #"""
+                SELECT c."name" FROM "sync_records" AS c JOIN "sync_records" AS p ON p."name" = c."parent"
+                WHERE c."zone" <> p."zone" OR c."owner" IS NOT p."owner" ORDER BY c."name"
+                """#
+            )
+            for name in apart { try follow(Sync.Record.Name(_unchecked: name), db) }
         }
 
-        private func follow(_ name: Sync.Record.Name, _ db: borrowing SQLite.Connection) throws(ISO.`9075`.`3`.Error) -> Bool {
+        private func follow(_ name: Sync.Record.Name, _ db: borrowing SQLite.Connection) throws(ISO.`9075`.`3`.Error) {
             guard let entry = try entry(name, db), let parent = entry.place.parent, let above = try self.entry(parent, db), entry.place.zone != above.place.zone
-            else { return false }
+            else { return }
             let left = Sync.Record.ID(name: parent, zone: entry.place.zone)
             let vacancy = Sync.Database.Vacancy.of(left)
             let isVacated = try vacancy.fetch.exists(db)
             let isRemoved = try removal(left).fetch.exists(db)
-            guard entry.chosen < above.chosen || isVacated || isRemoved else { return false }
+            guard entry.chosen < above.chosen || isVacated || isRemoved else { return }
             let place = Sync.Record.Place(zone: above.place.zone, parent: parent, chosen: above.place.chosen)
             try relocate(entry, to: place.after(entry.place.chosen), db)
-            guard isVacated else { return true }
+            guard isVacated else { return }
             try vacancy.delete().execute(db)
             try remove(left, db)
-            return true
         }
 
         func deleted(_ id: Sync.Record.ID, _ db: borrowing SQLite.Connection) throws(ISO.`9075`.`3`.Error) {
@@ -496,7 +490,7 @@
             let blank = own.fields.mapValues { Sync.Field(nil, edited: $0.edited) }
             let fields = served.fields.merging(blank) { served, _ in served }
             let whole = Sync.Record(name: served.name, kind: served.kind, place: served.place, fields: fields, version: served.version)
-            if try stands(whole, db), try update(own, to: whole, db) { return try dequeue(served.name, db) }
+            if try table(for: whole, db) != nil, try update(own, to: whole, db) { return try dequeue(served.name, db) }
             try forget(entry, db)
             try wait(Sync.Database.Waiting(record: served), db)
         }
@@ -616,7 +610,7 @@
 
     extension Sync.Database.Ledger {
         func insert(_ record: Sync.Record, _ db: borrowing SQLite.Connection) throws(ISO.`9075`.`3`.Error) -> Bool {
-            guard let table = tables[record.kind.underlying], try stands(record, db) else { return false }
+            guard let table = try table(for: record, db) else { return false }
             let key = key(of: record.name, table.name)
             var columns: [(name: String, value: ISO.`9075`.`2`.Value)] = [(table.key, .text(key))]
             if let parent = table.parent, let above = record.place.parent { columns.append((parent.column, .text(self.key(of: above, parent.target)))) }
@@ -676,8 +670,7 @@
             return true
         }
 
-        func refers(_ record: Sync.Record, _ db: borrowing SQLite.Connection) throws(ISO.`9075`.`3`.Error) -> Bool {
-            guard let table = tables[record.kind.underlying] else { return true }
+        func refers(_ record: Sync.Record, in table: Sync.Database.Table, _ db: borrowing SQLite.Connection) throws(ISO.`9075`.`3`.Error) -> Bool {
             let columns = table.references.compactMap { reference in
                 record.fields[Sync.Field.Key(_unchecked: reference.column)].map { (name: reference.column, value: $0.value.stored) }
             }
