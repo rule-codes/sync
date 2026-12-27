@@ -22,6 +22,7 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
         .package(url: "https://github.com/rule-codes/cardinal", branch: "main"),
+        .package(url: "https://github.com/rule-codes/clock", branch: "main"),
         .package(url: "https://github.com/rule-codes/graph", branch: "main", traits: ["Algorithms"]),
         .package(url: "https://github.com/rule-codes/ietf-rfc-9562", branch: "main"),
         .package(url: "https://github.com/rule-codes/index", branch: "main"),
@@ -76,6 +77,7 @@ let package = Package(
             dependencies: [
                 .target(name: "Sync"),
                 .target(name: "Sync Test Support"),
+                .product(name: "Clock", package: "clock"),
                 .product(name: "Interface", package: "interface"),
                 .product(name: "Source", package: "source"),
                 .product(name: "Time", package: "time"),
