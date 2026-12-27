@@ -106,5 +106,20 @@
             #expect(await again.records()["a:list"]?["image"] == .asset(Sync.Asset([Byte](utf8: "mine"))))
             #expect(await again.records()["b:list"]?["image"] == .asset(Sync.Asset([Byte](utf8: "mine"))))
         }
+
+        @Test func `a stored digest of a length no digest has is read as none`() async throws {
+            let home = try await Home()
+            let read = Sync.Asset([Byte](utf8: "old"))
+            let unread = Sync.Asset(digest: read.digest, content: .unread(last: nil))
+            try await home.sync.store.apply(
+                Sync.Batch(changes: [.save(Laws.record("a:list", ["image": .asset(read)])), .save(Laws.record("b:list", ["image": .asset(unread)]))])
+            )
+            try await home.sync.database.write { db throws(ISO.`9075`.`3`.Error) in
+                try db.execute(script: "UPDATE sync_fields SET digest = zeroblob(65) WHERE digest IS NOT NULL")
+            }
+            let records = try await Home(home.sync.database).records()
+            #expect(records["a:list"]?["image"] == .asset(read))
+            #expect(records["b:list"] != nil && records["b:list"]?["image"] == nil)
+        }
     }
 #endif
