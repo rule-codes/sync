@@ -58,7 +58,7 @@ extension Sync.Replica {
     func detaches(_ record: Sync.Record) -> Bool { record.place.zone.owner == .current && rules.detached.contains(record.kind) }
 
     mutating func next() -> Cardinal {
-        revision += 1
+        revision = revision.add.saturating(1)
         return revision
     }
 
