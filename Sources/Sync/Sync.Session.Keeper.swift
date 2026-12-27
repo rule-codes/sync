@@ -1,5 +1,4 @@
 extension Sync.Session {
-    /// The session over an exchange and a binding: it holds how sync stands, and lets one start run at a time.
     public actor Keeper {
         private let exchange: Sync.Exchange
         private let binding: Sync.Binding
@@ -45,12 +44,11 @@ extension Sync.Session.Keeper {
         Sync.Session(
             start: { _ in await self.start() },
             follow: { _ in await self.follow() },
-            state: { _ in await self.state },
-            failure: { _ in await self.failure }
+            current: { _ in await self.state },
+            reason: { _ in await self.failure }
         )
     }
 
-    /// How sync stands now, and each change after it.
     public var states: AsyncStream<Sync.Session.State> {
         let (stream, listener) = AsyncStream.makeStream(of: Sync.Session.State.self, bufferingPolicy: .bufferingNewest(1))
         count += 1
@@ -114,7 +112,6 @@ extension Sync.Session.Keeper {
 }
 
 extension Sync.Session.Keeper {
-    /// Binds the store to the account that is signed in, after `before` made a copy of it. The next start sends it whole.
     public func move<Refusal: Swift.Error>(
         before: @Sendable () async throws(Refusal) -> Void
     ) async throws(Sync.Session.Move<Refusal>) {

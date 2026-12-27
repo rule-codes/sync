@@ -1,8 +1,7 @@
-import Clock
+import Clock_Concurrency
 import Sync
 import Testing
 
-/// An invented service with one person signed in, and a store bound to one account.
 private actor Desk {
     var user: Sync.User?
     var bound: Sync.Binding.Bound?
@@ -61,7 +60,7 @@ private actor Desk {
         )
     }
 
-    nonisolated func keeper(changes: AsyncStream<Void> = AsyncStream { $0.finish() }, clock: any Clock<Duration> = ContinuousClock()) -> Sync.Session.Keeper {
+    nonisolated func keeper(changes: AsyncStream<Void> = AsyncStream { $0.finish() }, clock: any Swift::Clock<Duration> = ContinuousClock()) -> Sync.Session.Keeper {
         Sync.Session.Keeper(exchange, binding: binding, changes: { changes }, clock: clock)
     }
 }
@@ -77,8 +76,8 @@ private actor Desk {
         #expect(await keeper.start())
         #expect(await desk.bound == .init(user: Self.ada, isJoined: true))
         #expect(await desk.calls == ["user", "begin ada", "settle", "user", "begin ada"])
-        #expect(await keeper.session.state() == .syncing)
-        #expect(await keeper.session.failure() == nil)
+        #expect(await keeper.session.current() == .syncing)
+        #expect(await keeper.session.reason() == nil)
     }
 
     @Test func `another account is refused before anything is exchanged`() async throws {

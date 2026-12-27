@@ -32,6 +32,11 @@
         where repeat (each Row).PrimaryKey.QueryOutput: Sync.Identifier, repeat (each Row).Definition.Primary: SQL.Columns.Writable {
             let database = try SQLite.Database()
             try await database.write { db throws(ISO.`9075`.`3`.Error) in try db.execute(script: script) }
+            return await failure(of: database, repeat each tables)
+        }
+
+        static func failure<each Row: SQL.Keyed.Table & SendableMetatype>(of database: SQLite.Database, _ tables: repeat (each Row).Type) async -> Sync.Database.Error?
+        where repeat (each Row).PrimaryKey.QueryOutput: Sync.Identifier, repeat (each Row).Definition.Primary: SQL.Columns.Writable {
             do throws(Sync.Database.Error) {
                 _ = try await Sync.Database(database, tables: repeat each tables, privates: Schema.Note.self, home: Sync.Laws.rules.home, now: { Time.Instant(secondsSinceUnixEpoch: 1) })
                 return nil
@@ -94,12 +99,27 @@
         }
 
         @Test func `a schema that cannot be read is an error of the database`() async throws {
-            let error = try await Self.failure(Self.list + "PRAGMA writable_schema = ON; UPDATE sqlite_master SET sql = 'none' WHERE name = 'list'; PRAGMA writable_schema = RESET", List.self)
-            guard case .database(.diagnostic(let diagnostic))? = error else {
-                Issue.record("the error is \(String(describing: error))")
-                return
+            try await `Sync.Database Tests`.inside { folder in
+                let path = folder + "/app.sqlite"
+                let sound = try SQLite.Database(path: .init(validating: path))
+                try await sound.write { db throws(ISO.`9075`.`3`.Error) in try db.execute(script: Self.list) }
+                sound.close()
+                var file = try Data(contentsOf: URL(fileURLWithPath: path))
+                let statement = try #require(file.range(of: Data(#"CREATE TABLE "list""#.utf8)))
+                file[statement.lowerBound] = UInt8(ascii: "X")
+                try file.write(to: URL(fileURLWithPath: path))
+
+                var configuration = SQLite.Configuration()
+                configuration.readonly = true
+                let database = try SQLite.Database(path: .init(validating: path), configuration: configuration)
+                let error = await Self.failure(of: database, List.self)
+                guard case .database(.diagnostic(let diagnostic))? = error else {
+                    Issue.record("the error is \(String(describing: error))")
+                    return
+                }
+                #expect(diagnostic.message.contains("malformed"))
+                database.close()
             }
-            #expect(diagnostic.message.contains("malformed"))
         }
 
         @Test func `a store whose own file cannot be opened is an error of the database`() async throws {

@@ -77,7 +77,7 @@ let package = Package(
             dependencies: [
                 .target(name: "Sync"),
                 .target(name: "Sync Test Support"),
-                .product(name: "Clock", package: "clock"),
+                .product(name: "Clock Concurrency", package: "clock"),
                 .product(name: "Interface", package: "interface"),
                 .product(name: "Source", package: "source"),
                 .product(name: "Time", package: "time"),
