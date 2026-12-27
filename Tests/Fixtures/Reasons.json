@@ -1,0 +1,44 @@
+[
+  {
+    "place": "Sources/Sync SQLite/Sync.Database.Ledger.swift Sync.Database.Ledger.next unrun",
+    "digest": "17ae4491ceb71319",
+    "claim": "unreachable",
+    "reason": "The table sync_state has one row, with the id 1: `install` runs the statements of `Self.tables`, whose last one inserts it, before `next` can be called, and no code of the package deletes it. The compiler asks for a value because fetch.one can answer no row.",
+    "writer": 10089
+  },
+  {
+    "place": "Sources/Sync SQLite/Sync.Database.Ledger.swift Sync.Database.Ledger.order unrun",
+    "digest": "4059cae53e6f9a81",
+    "claim": "unreachable",
+    "reason": "fill throws for a node outside the graph and build for an edge to such a node, and `nodes` holds only nodes that this function made in that graph. A cycle is found below, by `hasCycles`. The compiler asks for the catch because both can throw.",
+    "writer": 10089
+  },
+  {
+    "place": "Sources/Sync SQLite/Sync.Database.Ledger.swift Sync.Database.Ledger.references unrun",
+    "digest": "c156d653fc046a84",
+    "claim": "unreachable",
+    "reason": "The query in this function reads \"from\", \"table\" and \"on_delete\" of pragma_foreign_key_list. SQLite gives each as a text for every foreign key, and \"on_delete\" as one of the five actions that SQLite.Pragma.Foreign.Key.Action names. The guard is there because the compiler asks for the other cases of a value.",
+    "writer": 10089
+  },
+  {
+    "place": "Sources/Sync SQLite/Sync.Database.attach.swift writing unseen",
+    "digest": "56794bbc20af96d8-2258781d48b760d2",
+    "claim": "safe",
+    "reason": "TaskLocal.withValue takes every value and every closure, and states no condition. The value is the constant true for the stored `isApplying`, a Bool, and the closure in `writing` hands each error on as a Result, so it throws nothing.",
+    "writer": 10089
+  },
+  {
+    "place": "Sources/Sync SQLite/Time.Instant.swift init call",
+    "digest": "86edb63f6bbb8e5e-556fff30a26459cd",
+    "claim": "safe",
+    "reason": "The start is second 0 and the step is `.nanoseconds(stamp)` for the Int64 that this initializer takes: whole nanoseconds, and at most 9_223_372_037 seconds to either side, so the seconds of the result fit in an Int64. The test 'an instant is stored in nanoseconds, and one beyond what they count as the nearest they do' holds both ends.",
+    "writer": 10089
+  },
+  {
+    "place": "Sources/Sync Test Support/Sync.Laws.rules.swift precondition",
+    "digest": "6a4145fde8a4a075-8831ad3356b03683",
+    "claim": "safe",
+    "reason": "The initializer throws only for kinds that hold each other. The kinds here are constants: item, note and tag are under list, part is under item, and list is under nothing, so no kind comes back to itself.",
+    "writer": 10089
+  }
+]
