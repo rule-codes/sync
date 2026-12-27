@@ -96,9 +96,19 @@
                 let referenced = (tables[name]?.references ?? []).map(\.target).sorted().compactMap { nodes[$0] }
                 guard !referenced.isEmpty else { continue }
                 referencing.append(node)
-                graph.fill(node, with: .init(adjacent: referenced.reversed()))
+                do throws(Graph.Sequential<String, Graph.Adjacency.List<String>>.Builder.Error) {
+                    try graph.fill(node, with: .init(adjacent: referenced.reversed()))
+                } catch {
+                    throw .cycle
+                }
             }
-            let sorted = graph.build().traverse.topological(from: referencing, using: .list)
+            let built: Graph.Sequential<String, Graph.Adjacency.List<String>>
+            do throws(Graph.Sequential<String, Graph.Adjacency.List<String>>.Builder.Error) {
+                built = try graph.build()
+            } catch {
+                throw .cycle
+            }
+            let sorted = built.traverse.topological(from: referencing, using: .list)
             guard !sorted.hasCycles else { throw .cycle }
             var ordered: [String] = []
             for (node, _) in sorted.reversed() {
