@@ -61,6 +61,7 @@ import Time
         #expect(try await sharing.share(root, access: .write) == invitation)
         let share = try await service.sharing(for: "ben").accept(invitation)
         #expect(share.owner == .other("ada") && share.permits == .write)
+        #expect(Sync.Share(root: share.root, access: .read).permits == .read && Sync.Share(root: root, access: .read).permits == .write)
         try await sharing.end(root)
         await #expect(throws: Sync.Sharing.Refusal.unshared) { try await sharing.end(root) }
         await #expect(throws: Sync.Sharing.Refusal.invitation) { try await sharing.accept(invitation) }

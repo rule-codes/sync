@@ -14,7 +14,9 @@ extension Sync.Memory {
     public func write(_ edit: Sync.Edit, at moment: Time.Instant) throws(Sync.Denial) { try replica.write(edit, at: moment) }
 
     func changes(limit: Cardinal) -> [Sync.Pending] {
-        Array(replica.changes.prefix(Int(clamping: limit)))
+        let limit = Int(clamping: limit)
+        guard limit > 0 else { return [] }
+        return Array(replica.changes.prefix(limit))
     }
 
     func apply(_ batch: Sync.Batch) { replica.apply(batch) }

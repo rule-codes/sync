@@ -197,5 +197,21 @@
                 #expect(try await Set(Self.refuse(sync).keys.map(\.underlying)) == ["\(parent):list"])
             }
         }
+
+        @Test func `a refused write goes back to a record that refers to a row not yet here once that row comes`() async throws {
+            let moment = Moment()
+            let sync = try await Linked.open(moment)
+            let fields: [Sync.Field.Key: Sync.Value?] = ["id": .text("m"), "title": .text("theirs"), "itemID": .text("i"), "tagID": .text("t")]
+            try await sync.apply([Ledger.record("i:item"), Ledger.record("t:tag"), Ledger.record("m:mark", fields)])
+            moment.set(2)
+            try await sync.database.write(transaction: .opened) { db throws(ISO.`9075`.`3`.Error) in _ = try db.execute("UPDATE mark SET title = 'mine'") }
+            let served = Ledger.record("m:mark", at: 3, fields.merging(["tagID": .text("u")]) { $1 })
+            let changes = try await sync.store.changes(limit: .max)
+            try await sync.store.settle(changes.map { Sync.Outcome($0, answer: .refused(.permission(served))) })
+            #expect(try await Set(sync.records().keys) == ["i:item", "t:tag"])
+            try await sync.apply([Ledger.record("u:tag")])
+            #expect(try await sync.records()["m:mark"]?["title"] == .text("theirs"))
+            #expect(try await sync.store.changes(limit: .max).isEmpty)
+        }
     }
 #endif

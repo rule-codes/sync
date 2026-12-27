@@ -114,5 +114,67 @@
                 database.close()
             }
         }
+
+        @Test func `a closed database is an error of the database`() async throws {
+            let database = try SQLite.Database()
+            database.close()
+            let error = await #expect(throws: Sync.Database.Error.self) {
+                try await Sync.Database(
+                    database,
+                    tables: List.self,
+                    privates: Schema.Note.self,
+                    home: Sync.Laws.rules.home,
+                    now: { Time.Instant(secondsSinceUnixEpoch: 1) }
+                )
+            }
+            guard case .database? = error else {
+                Issue.record("the error is \(String(describing: error))")
+                return
+            }
+        }
+
+        @Test func `a store that another writer holds is not attached`() async throws {
+            try await `Sync.Database Tests`.inside { folder in
+                let home = try await Home(`Sync.Database Tests`.open(folder))
+                let isRefused = try await home.sync.database.write(transaction: .opened) { db throws(ISO.`9075`.`3`.Error) in
+                    _ = try db.execute("UPDATE sync.sync_state SET revision = revision + 1")
+                    do {
+                        try `Sync.Database Tests`.open(folder, .zero).close()
+                        return false
+                    } catch {
+                        return true
+                    }
+                }
+                #expect(isRefused)
+                home.sync.database.close()
+            }
+        }
+
+        enum Tone: String, SQL.Query.Bindable {
+            case high
+
+            var fragment: ISO.`9075`.`2`.Fragment { "lower(\(parameter))" }
+        }
+
+        @Table("sound") struct Sound {
+            let id: String
+            var tone: Tone
+        }
+
+        @Test func `a column whose value is an expression cannot be read, and the store says which`() async throws {
+            let database = try SQLite.Database()
+            try await database.write { db throws(ISO.`9075`.`3`.Error) in
+                try db.execute(script: Self.list + #"CREATE TABLE "sound" ("id" TEXT NOT NULL PRIMARY KEY, "tone" TEXT NOT NULL); INSERT INTO sound VALUES ('a', 'high')"#)
+            }
+            let sync = try await Sync.Database(
+                database,
+                tables: Sound.self,
+                privates: Schema.Note.self,
+                home: Sync.Laws.rules.home,
+                now: { Time.Instant(secondsSinceUnixEpoch: 1) }
+            )
+            let error = await #expect(throws: Sync.Unavailable.self) { try await sync.records() }
+            #expect(try #require(error).reason.contains("tone is not a single value"))
+        }
     }
 #endif

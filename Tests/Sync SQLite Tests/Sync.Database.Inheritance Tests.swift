@@ -318,6 +318,13 @@
             }
         }
 
+        @Test func `a table the earlier engine names no columns of has none added`() async throws {
+            try await Self.inherit(Self.row("a", "a:list|theirs|1"), Self.types) { home async throws in
+                #expect(try await home.texts("SELECT title FROM list WHERE id = 'a'") == ["one"])
+                #expect(try await home.sync.store.position() == Self.position)
+            }
+        }
+
         @Test func `a parent column added since the last record leaves the row without a parent, and a known parent is asked for again`() async throws {
             let setup = Self.setups + #"INSERT INTO "rulecodes_icloud_setups" VALUES ('item', 0, '["listID"]');"#
             for (archive, position) in [("w:item|early|1", Self.position), ("w:item|early|1|listID=a", nil)] {

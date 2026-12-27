@@ -188,7 +188,7 @@
             var gone: [Sync.Database.Touch] = []
             for table in ordered {
                 for touch in touches[table.name] ?? [] {
-                    if try exists(table.name, touch.key, db) { try settle(touch, table, db) } else { gone.append(touch) }
+                    if try exists(touch.key, in: table, db) { try settle(touch, table, db) } else { gone.append(touch) }
                 }
             }
             for touch in gone { try lose(touch, db) }
@@ -216,7 +216,11 @@
             }
             try queue(entry, db)
             guard let parent = table.parent, above?.name.underlying != entry.parent else { return }
-            if above == nil, entry.owner != nil, let last = entry.place.parent, try !exists(parent.target, key(of: last, parent.target), db) { return }
+            if above == nil, entry.owner != nil, let last = entry.place.parent, let target = tables[parent.target],
+                try !exists(key(of: last, parent.target), in: target, db)
+            {
+                return
+            }
             let place = rules.place(kind, under: above, chosen: moment)
             try relocate(entry, to: place.after(entry.place.chosen), db)
         }
@@ -605,9 +609,8 @@
             return try entry(target.name(of: key), db)?.record()
         }
 
-        func exists(_ kind: String, _ key: String, _ db: borrowing SQLite.Connection) throws(ISO.`9075`.`3`.Error) -> Bool {
-            guard let table = tables[kind] else { return false }
-            return try db.holds("SELECT 1 FROM main.\(quote: kind) WHERE \(quote: table.key) = \(.text(key))")
+        func exists(_ key: String, in table: Sync.Database.Table, _ db: borrowing SQLite.Connection) throws(ISO.`9075`.`3`.Error) -> Bool {
+            try db.holds("SELECT 1 FROM main.\(quote: table.name) WHERE \(quote: table.key) = \(.text(key))")
         }
     }
 

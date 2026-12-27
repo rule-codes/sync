@@ -107,6 +107,15 @@
             #expect(await again.records()["b:list"]?["image"] == .asset(Sync.Asset([Byte](utf8: "mine"))))
         }
 
+        @Test func `an unread asset on a row that has none is known by its digest, and the row stays empty`() async throws {
+            let home = try await Home()
+            let unread = Sync.Asset(digest: Sync.Asset([Byte](utf8: "new")).digest, content: .unread(last: nil))
+            try await home.apply([Laws.record("a:list", ["title": .text("one")])])
+            try await home.apply([Laws.record("a:list", at: 2, ["image": .asset(unread)])])
+            #expect(await home.records()["a:list"]?["image"] == .asset(unread))
+            #expect(try await home.texts("SELECT image FROM list") == ["null"])
+        }
+
         @Test func `a stored digest of a length no digest has is read as none`() async throws {
             let home = try await Home()
             let read = Sync.Asset([Byte](utf8: "old"))

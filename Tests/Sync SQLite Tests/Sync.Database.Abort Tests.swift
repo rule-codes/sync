@@ -97,9 +97,11 @@
         @Test func `what a service keeps with a share is given back as it came`() async throws {
             let home = try await Home()
             let root = Sync.Record.ID(name: "a:list", zone: Sync.Zone(name: "home", owner: .other("ada")))
-            let share = Sync.Share(root: root, access: .read, data: [Byte](utf8: "opaque"))
-            try await home.sync.store.apply(Sync.Batch(shares: [share]))
-            #expect(try await home.sync.shares() == [share])
+            for access in [Sync.Access.read, .write] {
+                let share = Sync.Share(root: root, access: access, data: [Byte](utf8: "opaque"))
+                try await home.sync.store.apply(Sync.Batch(shares: [share]))
+                #expect(try await home.sync.shares() == [share])
+            }
         }
     }
 #endif
