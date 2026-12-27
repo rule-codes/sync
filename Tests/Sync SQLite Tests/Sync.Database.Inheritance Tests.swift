@@ -10,6 +10,8 @@
     import Sync_Test_Support
     import Testing
 
+    import Foundation
+
     @Suite struct `Sync.Database.Inheritance Tests` {
         static let archive = Sync.Archive(
             record: { input throws(Sync.Unavailable) in
@@ -166,6 +168,7 @@
                 let home = try await Self.home(folder)
                 #expect(try await home.sent().isEmpty)
                 #expect(try await home.texts("SELECT count(*) FROM pragma_database_list WHERE name = 'inherited'") == ["0"])
+                #expect(!FileManager.default.fileExists(atPath: folder + "/.app.metadata-box.sqlite"))
                 home.sync.database.close()
             }
         }
@@ -370,6 +373,20 @@
             ]
             try await Self.inherit(rows.joined()) { home async throws in
                 #expect(try await Set(home.sent()).subtracting(["save a:list", "save b:list", "save d:list"]) == ["leave x:list", "delete y:list", "delete z:list"])
+            }
+        }
+
+        @Test func `leaving a share deletes nothing that was under it`() async throws {
+            let below = """
+                INSERT INTO "rulecodes_icloud_metadata" ("recordPrimaryKey", "recordType", "zoneName", "ownerName", "parentRecordPrimaryKey", "parentRecordType", "userModificationTime", "_isDeleted")
+                VALUES ('y', 'item', 'home', 'ben', 'x', 'list', 1, 1), ('z', 'part', 'home', 'ben', 'y', 'item', 1, 1);
+                CREATE TABLE "rulecodes_icloud_unconfirmedChanges" ("recordName" TEXT, "zoneName" TEXT, "ownerName" TEXT, "isDeletion" INTEGER);
+                INSERT INTO "rulecodes_icloud_unconfirmedChanges" VALUES ('share-x:list', 'home', 'ben', 1), ('x:list', 'home', 'ben', 1), ('y:item', 'home', 'ben', 1),
+                ('z:part', 'home', 'ben', 1), ('o:item', 'home', 'ben', 1), ('y:item', 'home', 'me', 1);
+                """
+            try await Self.inherit(below) { home async throws in
+                let sent = try await home.sent().filter { !$0.hasPrefix("save") }
+                #expect(sent.sorted() == ["delete o:item", "delete y:item", "leave x:list"])
             }
         }
 

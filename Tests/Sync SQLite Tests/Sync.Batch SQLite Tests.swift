@@ -133,7 +133,7 @@
             try await home.apply([Self.record("a:list", in: Self.shared, at: 5)])
             #expect(Set(await home.records().values.map(\.place.zone)) == [Self.shared])
             #expect(try await Set(home.sent()) == ["delete c:part", "delete b:item", "save b:item", "save c:part"])
-            #expect(try await home.sync.records()["b:item"]?.version == nil)
+            for name: Sync.Record.Name in ["b:item", "c:part"] { #expect(await home.records()[name]?.version == nil) }
         }
 
         @Test func `a child that comes later into a zone its parent was deleted from follows the parent`() async throws {
@@ -149,6 +149,7 @@
             let home = try await Home()
             let (root, child) = (Self.record("a:list", in: Self.shared, at: 1), Self.record("b:item", in: Self.shared, under: "a:list", at: 1))
             try await home.apply([root, child, Ledger.record("m:list")])
+            try await home.sync.store.apply(Sync.Batch(shares: [Sync.Share(root: root.id, access: .write)]))
             for id in [child.id, Sync.Record.ID(name: "m:list", zone: Self.home), Sync.Record.ID(name: "z:list", zone: Self.shared)] {
                 try await home.sync.store.apply(Sync.Batch(changes: [.leave(id)]))
                 #expect(await home.records().count == 3)
@@ -158,6 +159,7 @@
             try await home.sync.store.apply(Sync.Batch(changes: [.leave(root.id)]))
             #expect(Set(await home.records().keys) == ["m:list"])
             #expect(try await home.sent().isEmpty)
+            #expect(try await home.sync.shares().isEmpty)
         }
 
         @Test func `a row the table refuses waits, and comes in once the service has one the table takes`() async throws {
@@ -224,6 +226,157 @@
             try await home.apply([Ledger.record("b:item", under: "a:list", at: 2)])
             #expect(try await Set(home.sent()) == ["delete b:item", "save b:item"])
             #expect(await home.records()["b:item"]?.place.zone == Self.shared)
+        }
+
+        @Test func `a lost zone takes its deletions and its shares, and leaves those of others`() async throws {
+            let home = try await Home()
+            let shared = Self.record("s:list", in: Self.shared, at: 1)
+            try await home.apply([Ledger.record("a:list"), shared, Self.record("i:item", in: Self.shared, under: "s:list", at: 1)])
+            try await home.sync.store.apply(Sync.Batch(shares: [Sync.Share(root: shared.id, access: .write)]))
+            try await home.run("DELETE FROM list WHERE id = 'a'")
+            try await home.run("DELETE FROM item")
+            #expect(try await home.sent() == ["delete a:list", "delete i:item"])
+            try await home.sync.store.apply(Sync.Batch(losses: [Self.home: .deleted]))
+            #expect(try await home.sent() == ["delete i:item"])
+            #expect(try await home.sync.shares().count == 1)
+            try await home.sync.store.apply(Sync.Batch(losses: [Self.shared: .deleted]))
+            #expect(try await home.sent().isEmpty)
+            #expect(try await home.sync.shares().isEmpty)
+            #expect(await home.records().isEmpty)
+        }
+
+        @Test func `a reset zone sends its records as new ones`() async throws {
+            let home = try await Home()
+            try await home.apply([Ledger.record("a:list"), Ledger.record("b:item", under: "a:list")])
+            try await home.sync.store.apply(Sync.Batch(losses: [Self.home: .reset]))
+            #expect(try await home.sent() == ["save a:list", "save b:item"])
+            #expect(await home.records().values.allSatisfy { $0.version == nil })
+        }
+
+        @Test func `an older record of a row that was deleted and made again is passed over`() async throws {
+            let home = try await Home()
+            try await home.apply([Ledger.record("a:list", ["title": .text("one")])])
+            try await home.run("DELETE FROM list", at: 2)
+            #expect(try await home.sent() == ["delete a:list"])
+            try await home.run("INSERT INTO list (id, title) VALUES ('a', 'two')", at: 3)
+            try await home.apply([Ledger.record("a:list", at: 9, ["title": .text("late")])])
+            #expect(await home.records()["a:list"]?["title"] == .text("two"))
+            #expect(try await home.sent() == ["delete a:list", "save a:list"])
+        }
+
+        @Test func `an edit made in the zone a row left still reaches the row`() async throws {
+            let home = try await Home()
+            try await home.apply([Ledger.record("a:list"), Self.record("s:list", in: Self.shared, at: 1), Ledger.record("b:item", under: "a:list")])
+            try await home.run("UPDATE item SET listID = 's'", at: 5)
+            var served = Ledger.record("b:item", under: "a:list")
+            served.set(.text("late"), for: "title", at: Time.Instant(secondsSinceUnixEpoch: 9))
+            try await home.apply([served])
+            let record = await home.records()["b:item"]
+            #expect(record?["title"] == .text("late") && record?.place.zone == Self.shared)
+            #expect(try await home.sent().count { $0 == "delete b:item" } == 1)
+        }
+
+        @Test func `a newer record ends the unsent edit it overrules, and an older one is answered with the row`() async throws {
+            let home = try await Home()
+            try await home.apply([Ledger.record("a:list", ["id": .text("a"), "title": .text("one")])])
+            try await home.run("UPDATE list SET title = 'two'", at: 2)
+            let newer = Ledger.record("a:list", at: 5, ["id": .text("a"), "title": .text("three")])
+            try await home.apply([newer])
+            #expect(try await home.sent().isEmpty)
+            try await home.apply([Ledger.record("a:list", at: 3, ["id": .text("a"), "title": .text("old")])])
+            #expect(try await home.sent() == ["save a:list"])
+            #expect(await home.records()["a:list"]?["title"] == .text("three"))
+        }
+
+        @Test func `a child placed at the moment its parent moved stays in its zone`() async throws {
+            let home = try await Home()
+            try await home.apply([Ledger.record("a:list"), Ledger.record("b:item", under: "a:list", at: 5)])
+            try await home.apply([Self.record("a:list", in: Self.shared, at: 5)])
+            #expect(await home.records()["b:item"]?.place.zone == Self.home)
+        }
+
+        static func vacated() async throws -> Home {
+            let home = try await Home()
+            try await home.apply([Ledger.record("a:list")])
+            try await home.run("DELETE FROM list", at: 2)
+            let changes = try await home.sync.store.changes(limit: .max)
+            try await home.run("INSERT INTO list (id) VALUES ('a')", at: 2)
+            for _ in 0..<2 { try await home.sync.store.settle(changes.map { Sync.Outcome($0, answer: .refused(.reference(nil))) }) }
+            try await home.apply([Self.record("a:list", in: Self.shared, at: 5)])
+            return home
+        }
+
+        @Test func `the first child that follows out of a zone deletes the parent left there, and ends the following`() async throws {
+            let home = try await Self.vacated()
+            try await home.apply([Ledger.record("b:item", under: "a:list", at: 9)])
+            #expect(await home.records()["b:item"]?.place.zone == Self.shared)
+            #expect(try await Set(home.sent()).isSuperset(of: ["delete a:list", "delete b:item", "save b:item"]))
+            try await home.accept()
+            try await home.apply([Ledger.record("c:item", under: "a:list", at: 99)])
+            #expect(await home.records()["c:item"]?.place.zone == Self.home)
+        }
+
+        @Test func `a deletion the service tells ends the one that waits here, and the following out of that zone`() async throws {
+            let home = try await Self.vacated()
+            try await home.sync.store.apply(Sync.Batch(changes: [.delete(Sync.Record.ID(name: "a:list", zone: Self.home))]))
+            try await home.apply([Ledger.record("c:item", under: "a:list", at: 99)])
+            #expect(await home.records()["c:item"]?.place.zone == Self.home)
+            try await home.apply([Ledger.record("d:list")])
+            try await home.run("DELETE FROM list WHERE id = 'd'", at: 2)
+            #expect(try await home.sent().contains("delete d:list"))
+            try await home.sync.store.apply(Sync.Batch(changes: [.delete(Sync.Record.ID(name: "d:list", zone: Self.home))]))
+            #expect(try await !home.sent().contains("delete d:list"))
+        }
+
+        @Test func `a record made again has nothing of the one deleted before it`() async throws {
+            let home = try await Home()
+            try await home.apply([Ledger.record("a:list", ["title": .text("one"), "later": .text("kept")])])
+            try await home.sync.store.apply(Sync.Batch(changes: [.delete(Sync.Record.ID(name: "a:list", zone: Self.home))]))
+            try await home.apply([Ledger.record("a:list", at: 2)])
+            let record = try #require(await home.records()["a:list"])
+            #expect(record.fields["title"] == nil && record.fields["later"] == nil)
+        }
+
+        @Test func `a shared row that moves under a parent in another zone ends its share`() async throws {
+            let home = try await Home()
+            let item = Ledger.record("i:item")
+            try await home.apply([item, Self.record("s:list", in: Self.shared, at: 1)])
+            try await home.sync.store.apply(Sync.Batch(shares: [Sync.Share(root: item.id, access: .write)]))
+            try await home.run("UPDATE item SET listID = 's'", at: 2)
+            #expect(try await home.sent() == ["delete i:item", "save i:item"])
+            #expect(try await home.sync.shares().isEmpty)
+        }
+
+        @Test func `a child set free by a deletion the service tells is sent with no parent`() async throws {
+            let home = try await Home()
+            try await home.apply([Ledger.record("a:list"), Ledger.record("t:tag", under: "a:list")])
+            try await home.sync.store.apply(Sync.Batch(changes: [.delete(Sync.Record.ID(name: "a:list", zone: Self.home))]))
+            #expect(try await home.sent() == ["save t:tag"])
+            #expect(await home.records()["t:tag"]?.place.parent == nil)
+        }
+
+        @Test func `a row deleted twice is deleted once at the service`() async throws {
+            let home = try await Home()
+            try await home.apply([Ledger.record("a:list")])
+            for moment: Int64 in [2, 3] {
+                try await home.run("DELETE FROM list", at: moment)
+                #expect(try await home.sent() == ["delete a:list"])
+                try await home.run("INSERT INTO list (id) VALUES ('a')", at: moment)
+                #expect(try await home.sent() == ["delete a:list", "save a:list"])
+            }
+        }
+
+        @Test func `an asset that waits is given as it came, read or not`() async throws {
+            let home = try await Home()
+            let (new, old) = ([Byte](utf8: "new"), [Byte](utf8: "old"))
+            let unread = Sync.Asset(digest: Sync.Asset(new).digest, content: .unread(last: old))
+            for asset in [Sync.Asset(new), unread] {
+                try await home.apply([Ledger.record("b:item", under: "a:list", ["image": .asset(asset)])])
+                try await home.sync.store.apply(Sync.Batch(losses: [Self.home: .reset]))
+                guard case .save(let sent)? = try await home.changes().first, case .asset(let found)? = sent["image"] else { throw Sync.Unavailable(reason: "no asset is sent") }
+                #expect(found.digest == asset.digest && found.content == asset.content)
+                try await home.sync.store.apply(Sync.Batch(losses: [Self.home: .deleted]))
+            }
         }
     }
 #endif

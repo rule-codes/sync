@@ -95,6 +95,47 @@
             let again = try await Home(home.sync.database)
             #expect(try await again.sync.store.position() == nil)
             #expect(try await again.sent() == ["save b:list"])
+            #expect(Set(await again.records().keys) == ["b:list"])
+        }
+
+        @Test func `a write made while the store was closed is taken at the start, and a deletion is no loss`() async throws {
+            let home = try await Home()
+            let position = Sync.Position(bytes: [Byte](utf8: "7"))
+            try await home.sync.store.apply(Sync.Batch(changes: [.save(`Sync.Database.Ledger Tests`.record("a:list"))], position: position))
+            try await home.run("DELETE FROM list")
+            let again = try await Home(home.sync.database)
+            #expect(try await again.sent() == ["delete a:list"])
+            #expect(try await again.sync.store.position() == position)
+        }
+
+        @Test func `a record that waited comes in at the start when its parent was written without the store`() async throws {
+            let home = try await Home()
+            try await home.apply([`Sync.Database.Ledger Tests`.record("b:item", under: "a:list")])
+            try await home.run("DROP TRIGGER sync_insert_list")
+            try await home.run("INSERT INTO list (id) VALUES ('a')")
+            let again = try await Home(home.sync.database)
+            #expect(Set(await again.records().keys) == ["a:list", "b:item"])
+        }
+
+        @Test func `a record that comes in at the start under a root shared to read cannot be written`() async throws {
+            typealias Batch = `Sync.Batch SQLite Tests`
+            let home = try await Home()
+            let narrow = try await Sync.Database(home.sync.database, tables: Schema.List.self, privates: Schema.Note.self, home: Batch.home, now: { home.moment.now })
+            let root = Batch.record("a:list", in: Batch.shared, at: 1)
+            let below = Batch.record("t:tag", in: Batch.shared, under: "a:list", at: 1)
+            try await narrow.store.apply(Sync.Batch(changes: [.save(root), .save(below)], shares: [Sync.Share(root: root.id, access: .read)]))
+            let again = try await Home(home.sync.database)
+            #expect(await again.records()["t:tag"] != nil)
+            let error = await #expect(throws: ISO.`9075`.`3`.Error.self) { try await again.run("UPDATE tag SET title = 'mine'") }
+            #expect("\(try #require(error))".contains(Sync.Database.Abort.permission.rawValue))
+        }
+
+        @Test(arguments: ["sync_now", "sync_applying"])
+        func `a function of the store takes no argument, and no index can rest on it`(name: String) async throws {
+            let home = try await Home()
+            await #expect(throws: ISO.`9075`.`3`.Error.self) { try await home.texts("SELECT \(quote: name)(1)") }
+            await #expect(throws: ISO.`9075`.`3`.Error.self) { try await home.run("CREATE INDEX main.moment ON list (\(quote: name)())") }
+            #expect(try await home.texts("SELECT \(quote: name)()").count == 1)
         }
 
         @Test func `every connection reads a row beside what the store knows of it`() async throws {

@@ -252,5 +252,34 @@
             #expect(try await sync.store.changes(limit: .max).map(\.change.id.name) == ["a:word"])
             #expect(try await Set(sync.records().keys) == ["a:word", "b:word"])
         }
+
+        @Test(arguments: [Sync.Account.Rows.kept, .removed])
+        func `leaving an account leaves nothing in the store that is only of that account`(rows: Sync.Account.Rows) async throws {
+            let home = try await `Sync.Batch SQLite Tests`.vacated()
+            let shared = `Sync.Batch SQLite Tests`.shared
+            let share = Sync.Share(root: Sync.Record.ID(name: "a:list", zone: shared), access: .write)
+            try await home.sync.store.apply(Sync.Batch(changes: [.save(Self.record("w:item", under: "z:list", ["title": .text("one")])), .save(Self.record("d:list"))], shares: [share]))
+            try await home.run("DELETE FROM list WHERE id = 'd'", at: 9)
+            #expect(try await home.sent().contains("delete d:list"))
+            let left = ["SELECT name FROM sync.sync_vacancies", "SELECT name FROM sync.sync_waiting", "SELECT DISTINCT name FROM sync.sync_fields WHERE isWaiting"]
+            #expect(try await home.texts(ISO.`9075`.`2`.Fragment(left.joined(separator: " UNION ALL "))) == ["a:list", "w:item", "w:item"])
+            try await home.sync.store.account(.left(rows))
+            #expect(try await home.texts(ISO.`9075`.`2`.Fragment(left.joined(separator: " UNION ALL "))).isEmpty)
+            #expect(try await home.sent().isEmpty)
+            #expect(try await home.sync.shares().isEmpty)
+            #expect(try await home.texts("SELECT DISTINCT name FROM sync.sync_fields") == (rows == .kept ? ["a:list"] : []))
+        }
+
+        @Test func `rows that were there before the store are sent after every row they refer to`() async throws {
+            let database = try SQLite.Database()
+            try await database.write { db throws(ISO.`9075`.`3`.Error) in
+                try db.execute(
+                    script: Schema.tables + Linked.tables
+                        + "INSERT INTO list (id) VALUES ('a'); INSERT INTO item (id) VALUES ('i'); INSERT INTO tag (id, listID) VALUES ('t', 'a'); INSERT INTO mark VALUES ('m', 'one', 'i', 't')"
+                )
+            }
+            let sync = try await Linked.open(Moment(), database)
+            #expect(try await sync.store.changes(limit: .max).map(\.change.id.name) == ["a:list", "i:item", "t:tag", "m:mark"])
+        }
     }
 #endif

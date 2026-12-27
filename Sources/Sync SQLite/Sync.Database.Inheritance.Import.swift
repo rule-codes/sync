@@ -227,7 +227,6 @@
             for share in shares where share.zone.owner != .current {
                 let root = Sync.Record.ID(name: Sync.Record.Name(_unchecked: String(share.name.underlying.dropFirst(Self.mark.count))), zone: share.zone)
                 try ledger.remove(root, isLeaving: true, db)
-                left.insert(root)
                 for name in try names(below: root.name, db) { left.insert(Sync.Record.ID(name: Sync.Record.Name(_unchecked: name), zone: share.zone)) }
             }
             for id in found where !shares.contains(id) && !left.contains(id) { try ledger.remove(id, db) }

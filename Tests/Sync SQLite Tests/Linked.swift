@@ -30,11 +30,11 @@
             CREATE TABLE "remark" ("id" TEXT NOT NULL PRIMARY KEY, "title" TEXT, "markID" TEXT REFERENCES "mark"("id") ON DELETE CASCADE) STRICT;
             """
 
-        static func open(_ moment: Moment) async throws -> Sync.Database {
-            let database = try SQLite.Database()
-            try await database.write { db throws(ISO.`9075`.`3`.Error) in try db.execute(script: Schema.tables + tables) }
+        static func open(_ moment: Moment, _ database: SQLite.Database? = nil) async throws -> Sync.Database {
+            let made = try database ?? SQLite.Database()
+            if database == nil { try await made.write { db throws(ISO.`9075`.`3`.Error) in try db.execute(script: Schema.tables + tables) } }
             return try await Sync.Database(
-                database,
+                made,
                 tables: Schema.List.self,
                 Schema.Item.self,
                 Schema.Tag.self,
