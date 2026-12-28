@@ -1,23 +1,12 @@
 #if SQLite
     import ISO_9075_2
+    import Random
     import Sync
     import Sync_SQLite
     import Sync_Test_Support
     import Testing
 
     @Suite struct `Sync.Device SQLite Tests` {
-        struct Generator: RandomNumberGenerator {
-            var state: UInt64
-
-            mutating func next() -> UInt64 {
-                state &+= 0x9e37_79b9_7f4a_7c15
-                var value = state
-                value = (value ^ (value >> 30)) &* 0xbf58_476d_1ce4_e5b9
-                value = (value ^ (value >> 27)) &* 0x94d0_49bb_1331_11eb
-                return value ^ (value >> 31)
-            }
-        }
-
         struct Peer {
             let home: Home
             let device: Sync.Device
@@ -42,7 +31,7 @@
             }
         }
 
-        static func step(_ second: Int64, _ peers: [Peer], _ generator: inout Generator) async throws {
+        static func step(_ second: Int64, _ peers: [Peer], _ generator: inout Random.Splitmix64) async throws {
             let names: [Sync.Record.Name] = ["a:list", "b:list", "c:item", "d:item", "e:tag", "f:note", "g:part"]
             let peer = peers.randomElement(using: &generator)!
             let name = names.randomElement(using: &generator)!
@@ -70,7 +59,7 @@
 
         @Test(arguments: 0..<40)
         func `devices end the same after random edits, moves, deletions and shares`(seed: UInt64) async throws {
-            var generator = Generator(state: seed)
+            var generator = Random.Splitmix64(seed: seed)
             let service = Sync.Service()
             let peers = [try await Peer("ada", service), try await Peer("ada", service), try await Peer("ben", service), try await Peer("ben", service)]
             for second in 1...Int64(120) { try await Self.step(second, peers, &generator) }

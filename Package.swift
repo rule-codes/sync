@@ -31,6 +31,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/iso-9075-3", branch: "main", traits: ["Interface"]),
         .package(url: "https://github.com/rule-codes/nist-fips-180", branch: "main"),
         .package(url: "https://github.com/rule-codes/path", branch: "main"),
+        .package(url: "https://github.com/rule-codes/random", branch: "main"),
         .package(url: "https://github.com/rule-codes/source", branch: "main"),
         .package(url: "https://github.com/rule-codes/sql", branch: "main"),
         .package(url: "https://github.com/rule-codes/sqlite", branch: "main", traits: ["SQL"]),
@@ -81,6 +82,7 @@ let package = Package(
                 .product(name: "Interface", package: "interface"),
                 .product(name: "Source", package: "source"),
                 .product(name: "Time", package: "time"),
+                .product(name: "Random", package: "random"),
             ]
         ),
         .testTarget(
@@ -99,6 +101,7 @@ let package = Package(
                 .product(name: "SQLite", package: "sqlite", condition: .when(traits: ["SQLite"])),
                 .product(name: "SQLite SQL", package: "sqlite", condition: .when(traits: ["SQLite"])),
                 .product(name: "Time", package: "time"),
+                .product(name: "Random", package: "random"),
             ]
         ),
     ],

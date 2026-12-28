@@ -1,21 +1,10 @@
+import Random
 import Sync
 import Sync_Test_Support
 import Testing
 import Time
 
 @Suite struct `Sync.Device Tests` {
-    struct Generator: RandomNumberGenerator {
-        var state: UInt64
-
-        mutating func next() -> UInt64 {
-            state &+= 0x9e37_79b9_7f4a_7c15
-            var value = state
-            value = (value ^ (value >> 30)) &* 0xbf58_476d_1ce4_e5b9
-            value = (value ^ (value >> 27)) &* 0x94d0_49bb_1331_11eb
-            return value ^ (value >> 31)
-        }
-    }
-
     struct Peer {
         let memory: Sync.Memory
         let device: Sync.Device
@@ -125,7 +114,7 @@ import Time
 
     @Test(arguments: 0..<400)
     func `devices of one account and of two end the same after random edits, moves, deletions and shares`(seed: UInt64) async throws {
-        var generator = Generator(state: seed)
+        var generator = Random.Splitmix64(seed: seed)
         let service = Sync.Service()
         let peers = [Peer("ada", service), Peer("ada", service), Peer("ben", service), Peer("ben", service)]
         let names: [Sync.Record.Name] = ["a", "b", "c", "d", "e", "f", "g"]
