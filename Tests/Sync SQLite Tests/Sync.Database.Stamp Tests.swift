@@ -139,8 +139,9 @@
         @Test func `a column the app dropped is no field of the record any more`() async throws {
             let home = try await Home()
             try await home.run("INSERT INTO list (id, title, done) VALUES ('a', 'one', 1)")
+            for trigger in try await home.texts("SELECT name FROM sqlite_temp_master WHERE type = 'trigger'") { try await home.run("DROP TRIGGER temp.\(quote: trigger)") }
             try await home.sync.database.write { db throws(ISO.`9075`.`3`.Error) in
-                try db.execute(script: "DROP TRIGGER sync_insert_list; DROP TRIGGER sync_update_list; DROP TRIGGER sync_rename_list; DROP TRIGGER sync_delete_list; ALTER TABLE list DROP COLUMN done")
+                try db.execute(script: "ALTER TABLE list DROP COLUMN done")
             }
             let slim = try await Sync.Database(home.sync.database, tables: Slim.self, privates: Schema.Note.self, home: Sync.Laws.rules.home, now: { home.moment.now })
             let record = try #require(try await slim.records()["a:list"])
