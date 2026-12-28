@@ -22,7 +22,7 @@ extension Sync.Session {
             binding: Sync.Binding,
             changes: @escaping @Sendable () -> AsyncStream<Void>,
             pause: Duration = .seconds(300),
-            clock: any Clock<Duration> = ContinuousClock()
+            clock: some Clock<Duration> = ContinuousClock()
         ) {
             self.exchange = exchange
             self.binding = binding
@@ -34,12 +34,6 @@ extension Sync.Session {
 }
 
 extension Sync.Session.Keeper {
-    enum Turn {
-        case idle
-        case running
-        case again
-    }
-
     nonisolated public var session: Sync.Session {
         Sync.Session(
             start: { _ in await self.start() },
@@ -162,11 +156,5 @@ extension Sync.Session.Keeper {
             }
             await start()
         }
-    }
-}
-
-extension Sync.Session.Keeper.Turn {
-    var isAgain: Bool {
-        if case .again = self { true } else { false }
     }
 }

@@ -7,7 +7,7 @@ private actor Desk {
     var bound: Sync.Binding.Bound?
     var calls: [String] = []
     var unreachable = false
-    private var gate: AsyncStream<Void>?
+    private var gate: (open: AsyncStream<Void>, reached: AsyncStream<Void>.Continuation)?
 
     init(user: Sync.User?, bound: Sync.Binding.Bound? = nil) {
         self.user = user
@@ -18,13 +18,14 @@ private actor Desk {
 
     func lose(_ unreachable: Bool) { self.unreachable = unreachable }
 
-    func hold(_ gate: AsyncStream<Void>) { self.gate = gate }
+    func hold(until open: AsyncStream<Void>, reached: AsyncStream<Void>.Continuation) { gate = (open, reached) }
 
     func asked() async throws(Sync.Unavailable) -> Sync.User? {
         calls.append("user")
         if let gate {
             self.gate = nil
-            for await _ in gate { break }
+            gate.reached.yield()
+            for await _ in gate.open { break }
         }
         guard !unreachable else { throw Sync.Unavailable(reason: "offline") }
         return user
@@ -60,7 +61,7 @@ private actor Desk {
         )
     }
 
-    nonisolated func keeper(changes: AsyncStream<Void> = AsyncStream { $0.finish() }, clock: any Swift::Clock<Duration> = ContinuousClock()) -> Sync.Session.Keeper {
+    nonisolated func keeper(changes: AsyncStream<Void> = AsyncStream { $0.finish() }, clock: some Swift::Clock<Duration> = ContinuousClock()) -> Sync.Session.Keeper {
         Sync.Session.Keeper(exchange, binding: binding, changes: { changes }, clock: clock)
     }
 }
@@ -107,9 +108,10 @@ private actor Desk {
         let desk = Desk(user: Self.ada, bound: .init(user: Self.ada, isJoined: true))
         let keeper = desk.keeper()
         let (gate, open) = AsyncStream<Void>.makeStream()
-        await desk.hold(gate)
+        let (reached, reach) = AsyncStream<Void>.makeStream()
+        await desk.hold(until: gate, reached: reach)
         let first = Task { await keeper.start() }
-        while await desk.calls.isEmpty { await Task.yield() }
+        for await _ in reached { break }
         #expect(await keeper.start() == false)
         open.yield()
         #expect(await first.value)
