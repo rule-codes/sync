@@ -122,6 +122,7 @@
             try reconcile(db)
             try restore(db)
             try fill(db)
+            try notice(db)
             try enroll(db)
             try reconcile(db)
             try adopt([], db)

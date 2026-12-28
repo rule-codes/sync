@@ -39,6 +39,7 @@
                 (ledger, isInheriting) = try await database.write(transaction: .omitted) { (db: borrowing SQLite.Connection) throws(Error) in
                     db.add(function: Now(read: now))
                     db.add(function: Applying())
+                    db.add(function: Digest())
                     let ledger = try Ledger(tables: tables, home: home, reading: db)
                     do throws(ISO.`9075`.`3`.Error) {
                         try Self.attach(db)

@@ -16,6 +16,7 @@
                 try db.run(updating(table))
                 try db.run(renaming(table))
                 try db.run(deleting(table))
+                for trigger in holding(table) { try db.run(trigger) }
             }
         }
 
@@ -103,6 +104,7 @@
             ) STRICT
             """,
             #"INSERT OR IGNORE INTO sync."sync_state" ("id", "revision") VALUES (1, 0)"#,
+            contents,
         ]
     }
 
