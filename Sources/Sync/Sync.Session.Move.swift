@@ -6,3 +6,5 @@ extension Sync.Session {
 }
 
 extension Sync.Session.Move: Equatable where Refusal: Equatable {}
+
+extension Sync.Session.Move: Swift.Hashable where Refusal: Swift.Hashable {}
