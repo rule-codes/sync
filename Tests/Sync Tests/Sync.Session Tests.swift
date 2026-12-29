@@ -137,6 +137,30 @@ private actor Desk {
         await following.value
     }
 
+    @Test func `the session starts and follows through its keeper`() async throws {
+        let desk = Desk(user: Self.ada, bound: .init(user: Self.ada, isJoined: true))
+        let session = desk.keeper(clock: Clock.Test()).session
+        #expect(await session.start())
+        #expect(await session.current() == .syncing)
+        let following = Task { await session.follow() }
+        following.cancel()
+        await following.value
+        #expect(await desk.calls == ["user", "begin ada", "user", "begin ada"])
+    }
+
+    @Test func `a listener that stops listening leaves the others hearing`() async throws {
+        let desk = Desk(user: Self.ada, bound: .init(user: Self.ada, isJoined: true))
+        let keeper = desk.keeper()
+        let left = await keeper.states
+        let leaving = Task { for await _ in left {} }
+        var kept = await keeper.states.makeAsyncIterator()
+        #expect(await kept.next() == .waiting)
+        leaving.cancel()
+        await leaving.value
+        await keeper.start()
+        #expect(await kept.next() == .syncing)
+    }
+
     @Test func `a move copies first, then forgets the old account and binds the new one`() async throws {
         let desk = Desk(user: Self.ben, bound: .init(user: Self.ada, isJoined: true))
         let keeper = desk.keeper()
