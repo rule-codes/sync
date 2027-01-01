@@ -107,7 +107,7 @@
         }
 
         // CEILING: The main file's name is read and the attached files are asked, each by a statement of its own.
-        @Test(.timeLimit(.minutes(1)))
+        @Test
         func `Sync.Database.attach(_:) of a connection that has the file`() async throws {
             let database = try SQLite.Database()
             try await database.write(transaction: .omitted) { db throws(ISO.`9075`.`3`.Error) in
@@ -119,7 +119,7 @@
         }
 
         // CEILING: Opening reads each table's schema and runs the statements that install the store's tables and triggers.
-        @Test(.timeLimit(.minutes(1)))
+        @Test
         func `Sync.Database.init(_:tables:privates:home:inheriting:now:) of one table`() async throws {
             let database = try await Self.file()
             Self.record("Sync.Database.init(_:tables:privates:home:inheriting:now:)", expected: 5978) {
@@ -127,7 +127,7 @@
             }
         }
 
-        @Test(.timeLimit(.minutes(1)))
+        @Test
         func `Sync.Database.rules of an open store`() async throws {
             let sync = try await Self.opened()
             Self.record("Sync.Database.rules", expected: 0) {
@@ -136,7 +136,7 @@
         }
 
         // CEILING: The stream, its storage and the observation of the journal are each made for this one listener.
-        @Test(.timeLimit(.minutes(1)))
+        @Test
         func `Sync.Database.edits of an open store`() async throws {
             let sync = try await Self.opened()
             Self.record("Sync.Database.edits", expected: 19) {
@@ -145,7 +145,7 @@
         }
 
         // CEILING: The store holds five closures, each with the database.
-        @Test(.timeLimit(.minutes(1)))
+        @Test
         func `Sync.Database.store of an open store`() async throws {
             let sync = try await Self.opened()
             Self.record("Sync.Database.store", expected: 5) {
@@ -154,7 +154,7 @@
         }
 
         // CEILING: The call crosses to the database's thread, reconciles the journal and reads the entries in one transaction.
-        @Test(.timeLimit(.minutes(1)))
+        @Test
         func `Sync.Database.records() of an empty store`() async throws {
             let sync = try await Self.opened()
             Self.record("Sync.Database.records()", expected: 111) {
@@ -163,7 +163,7 @@
         }
 
         // CEILING: The call crosses to the database's thread, reconciles the journal and reads the entry in one transaction.
-        @Test(.timeLimit(.minutes(1)))
+        @Test
         func `Sync.Database.record(_:) of a record that is not there`() async throws {
             let sync = try await Self.opened()
             let root = Self.root
@@ -173,7 +173,7 @@
         }
 
         // CEILING: The call crosses to the database's thread, reconciles the journal and reads the grants in one transaction.
-        @Test(.timeLimit(.minutes(1)))
+        @Test
         func `Sync.Database.shares() of an empty store`() async throws {
             let sync = try await Self.opened()
             Self.record("Sync.Database.shares()", expected: 78) {

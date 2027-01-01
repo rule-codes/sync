@@ -8,6 +8,7 @@
     import Sync
     import Sync_SQLite
     import Sync_Test_Support
+    import Standard_Library_Extensions_Test_Support
     import Testing
 
     import Foundation
@@ -155,7 +156,7 @@
             }
         }
 
-        @Test(.timeLimit(.minutes(1))) @MainActor func `a query that follows what is shared answers again when a share is made`() async throws {
+        @Test(.hang) @MainActor func `a query that follows what is shared answers again when a share is made`() async throws {
             let home = try await Home()
             let device = home.device(Sync.Service(), "ada")
             try await home.run("INSERT INTO list (id, title) VALUES ('a', 'one'), ('b', 'two')")

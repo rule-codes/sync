@@ -61,7 +61,7 @@ private actor Desk {
         )
     }
 
-    nonisolated func keeper(changes: AsyncStream<Void> = AsyncStream { $0.finish() }, clock: some Swift::Clock<Duration> = ContinuousClock()) -> Sync.Session.Keeper {
+    nonisolated func keeper(changes: AsyncStream<Void> = AsyncStream { $0.finish() }, clock: some Swift::Clock<Duration> = Clock.Test()) -> Sync.Session.Keeper {
         Sync.Session.Keeper(exchange, binding: binding, changes: { changes }, clock: clock)
     }
 }
@@ -139,7 +139,7 @@ private actor Desk {
 
     @Test func `the session starts and follows through its keeper`() async throws {
         let desk = Desk(user: Self.ada, bound: .init(user: Self.ada, isJoined: true))
-        let session = desk.keeper(clock: Clock.Test()).session
+        let session = desk.keeper().session
         #expect(await session.start())
         #expect(await session.current() == .syncing)
         let following = Task { await session.follow() }
