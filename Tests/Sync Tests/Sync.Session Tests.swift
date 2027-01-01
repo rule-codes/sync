@@ -61,8 +61,29 @@ private actor Desk {
         )
     }
 
-    nonisolated func keeper(changes: AsyncStream<Void> = AsyncStream { $0.finish() }, clock: some Swift::Clock<Duration> = Clock.Test()) -> Sync.Session.Keeper {
-        Sync.Session.Keeper(exchange, binding: binding, changes: { changes }, clock: clock)
+    nonisolated func keeper(
+        changes: AsyncStream<Void> = AsyncStream { $0.finish() },
+        pause: Duration = .seconds(300),
+        clock: some Swift::Clock<Duration> = Clock.Test()
+    ) -> Sync.Session.Keeper {
+        Sync.Session.Keeper(exchange, binding: binding, changes: { changes }, pause: pause, clock: clock)
+    }
+}
+
+private struct Stopped: Swift::Clock {
+    struct Instant: InstantProtocol {
+        var offset: Duration
+
+        func advanced(by duration: Duration) -> Instant { Instant(offset: offset + duration) }
+        func duration(to other: Instant) -> Duration { other.offset - offset }
+        static func < (lhs: Instant, rhs: Instant) -> Bool { lhs.offset < rhs.offset }
+    }
+
+    var now: Instant { Instant(offset: .zero) }
+    var minimumResolution: Duration { .zero }
+
+    func sleep(until deadline: Instant, tolerance: Duration?) async throws {
+        throw CancellationError()
     }
 }
 
@@ -122,6 +143,7 @@ private actor Desk {
         let desk = Desk(user: nil)
         let (changes, change) = AsyncStream<Void>.makeStream()
         let clock = Clock.Test()
+        let origin = clock.now
         let keeper = desk.keeper(changes: changes, clock: clock)
         var states = await keeper.states.makeAsyncIterator()
         #expect(await states.next() == .waiting)
@@ -131,10 +153,59 @@ private actor Desk {
         change.yield()
         #expect(await states.next() == .syncing)
         await desk.sign(Self.ben)
+        try await clock.asleep(until: origin.advanced(by: .seconds(300)))
         await clock.advance(by: .seconds(300))
         #expect(await states.next() == .foreign(Self.ben))
         following.cancel()
         await following.value
+    }
+
+    @Test func `a failed sync is tried again after a pause that doubles up to the usual one`() async throws {
+        let desk = Desk(user: Self.ada, bound: .init(user: Self.ada, isJoined: true))
+        await desk.lose(true)
+        let clock = Clock.Test()
+        let origin = clock.now
+        let keeper = desk.keeper(pause: .seconds(4), clock: clock)
+        let following = Task { await keeper.follow() }
+        var tries = 0
+        for due in [1, 3, 7, 11] {
+            let deadline = origin.advanced(by: .seconds(due))
+            try await clock.asleep(until: deadline)
+            tries += 1
+            #expect(await desk.calls.count == tries)
+            if due < 11 { await clock.advance(to: deadline) }
+        }
+        await desk.lose(false)
+        await clock.advance(to: origin.advanced(by: .seconds(11)))
+        try await clock.asleep(until: origin.advanced(by: .seconds(15)))
+        #expect(await keeper.failure == nil)
+        await desk.lose(true)
+        await clock.advance(to: origin.advanced(by: .seconds(15)))
+        try await clock.asleep(until: origin.advanced(by: .seconds(16)))
+        following.cancel()
+        await following.value
+    }
+
+    @Test func `a change that cannot be synced brings the next try forward`() async throws {
+        let desk = Desk(user: Self.ada, bound: .init(user: Self.ada, isJoined: true))
+        let (changes, change) = AsyncStream<Void>.makeStream()
+        let clock = Clock.Test()
+        let origin = clock.now
+        let keeper = desk.keeper(changes: changes, clock: clock)
+        let following = Task { await keeper.follow() }
+        try await clock.asleep(until: origin.advanced(by: .seconds(300)))
+        await desk.lose(true)
+        change.yield()
+        try await clock.asleep(until: origin.advanced(by: .seconds(1)))
+        #expect(await keeper.failure == .unavailable(Sync.Unavailable(reason: "offline")))
+        following.cancel()
+        await following.value
+    }
+
+    @Test func `following ends when the clock can no longer sleep`() async throws {
+        let desk = Desk(user: Self.ada, bound: .init(user: Self.ada, isJoined: true))
+        await desk.keeper(clock: Stopped()).follow()
+        #expect(await desk.calls == ["user", "begin ada"])
     }
 
     @Test func `the session starts and follows through its keeper`() async throws {

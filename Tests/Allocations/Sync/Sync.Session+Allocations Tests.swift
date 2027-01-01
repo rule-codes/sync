@@ -104,11 +104,11 @@
             }
         }
 
-        // CEILING: The stream of changes, the task group and its two tasks are each made for this one following.
+        // CEILING: The stream of changes, the task group, its two tasks and the sleep that a failed try can cut short are each made for this one following.
         @Test
         func `Sync.Session.Keeper.follow() until the clock ends`() {
             let keeper = Self.keeper()
-            Self.record("Sync.Session.Keeper.follow()", expected: 17) {
+            Self.record("Sync.Session.Keeper.follow()", expected: 24) {
                 await keeper.follow()
             }
         }

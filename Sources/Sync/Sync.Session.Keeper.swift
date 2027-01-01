@@ -6,6 +6,8 @@ extension Sync.Session {
         private let pause: Duration
         private let clock: any Clock<Duration>
         private var turn = Turn.idle
+        private var retry: Duration?
+        private var nap: Task<Void, any Swift.Error>?
         private var listeners: [Int: AsyncStream<State>.Continuation] = [:]
         private var count = 0
 
@@ -66,6 +68,7 @@ extension Sync.Session.Keeper {
             do throws(Sync.Session.Failure) {
                 try await run()
                 failure = nil
+                retry = nil
             } catch {
                 stand(error)
             }
@@ -90,9 +93,20 @@ extension Sync.Session.Keeper {
     private func stand(_ failure: Sync.Session.Failure) {
         self.failure = failure
         switch failure {
-        case .absent: state = .absent
-        case .foreign(let user): state = .foreign(user)
-        case .busy, .unavailable: break
+        case .absent:
+            state = .absent
+            retry = nil
+
+        case .foreign(let user):
+            state = .foreign(user)
+            retry = nil
+
+        case .unavailable:
+            retry = min(retry.map { $0 * 2 } ?? .seconds(1), pause)
+            nap?.cancel()
+
+        case .busy:
+            break
         }
     }
 
@@ -131,6 +145,7 @@ extension Sync.Session.Keeper {
             throw .session(error)
         }
         failure = nil
+        retry = nil
         state = .waiting
     }
 }
@@ -149,12 +164,20 @@ extension Sync.Session.Keeper {
 
     private func repeating() async {
         while !Task.isCancelled {
-            do {
-                try await clock.sleep(for: pause)
-            } catch {
-                return
+            let nap = Task { [clock, delay = retry ?? pause] in try await clock.sleep(for: delay) }
+            self.nap = nap
+            let slept = await withTaskCancellationHandler {
+                await nap.result
+            } onCancel: {
+                nap.cancel()
             }
-            await start()
+            switch slept {
+            case .success:
+                await start()
+
+            case .failure:
+                guard nap.isCancelled else { return }
+            }
         }
     }
 }
