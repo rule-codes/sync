@@ -103,7 +103,7 @@ let package = Package(
                 .product(name: "SQLite SQL", package: "sqlite", condition: .when(traits: ["SQLite"])),
                 .product(name: "Time", package: "time"),
                 .product(name: "Random", package: "random"),
-                .product(name: "Standard Library Extensions Test Support", package: "standard-library-extensions"),
+                .product(name: "Standard Library Extensions Test Support", package: "standard-library-extensions", condition: .when(traits: ["SQLite"])),
             ]
         ),
     ],
