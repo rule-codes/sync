@@ -56,7 +56,7 @@
                     case .text(let text): text
                     case .int(let value): "\(value)"
                     case .null: "null"
-                    case .blob(let bytes): String(decoding: bytes.map(\.bitPattern), as: UTF8.self)
+                    case .blob(let bytes): String(decoding: bytes, as: UTF8.self)
                     default: "other"
                     }
                 }

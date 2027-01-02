@@ -58,7 +58,7 @@ extension Sync.Service.Cloud {
     mutating func pull(after position: Sync.Position?, for account: String) -> Sync.Batch {
         note(account)
         let log = views[account]?.log ?? []
-        let start = max(0, position.flatMap { Int(String(decoding: $0.bytes.map(\.bitPattern), as: UTF8.self)) } ?? 0)
+        let start = max(0, position.flatMap { Int(String(decoding: $0.bytes, as: UTF8.self)) } ?? 0)
         var changes: [Sync.Record.ID: Sync.Change] = [:]
         var shares: [Sync.Record.ID: Sync.Share] = [:]
         var ended: Set<Sync.Record.ID> = []

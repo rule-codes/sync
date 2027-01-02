@@ -30,7 +30,7 @@
                 case .int(let value): .integer(value)
                 case .double(let value): .real(value)
                 case .text(let value), .decimal(let value): .text(value)
-                case .json(let bytes): .text(String(decoding: bytes.map(\.bitPattern), as: UTF8.self))
+                case .json(let bytes): .text(String(decoding: bytes, as: UTF8.self))
                 case .uuid(let value): .text(String(value).lowercased())
                 case .array: throw .decoding("SQLite has no array values")
                 case .invalid(let failure): throw .binding(failure)
