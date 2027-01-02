@@ -71,7 +71,9 @@ let package = Package(
         .target(
             name: "Sync Test Support",
             dependencies: [
-                .target(name: "Sync")
+                .target(name: "Sync"),
+                .target(name: "Sync SQLite", condition: .when(traits: ["SQLite"])),
+                .product(name: "Byte Test Support", package: "byte"),
             ]
         ),
         .testTarget(

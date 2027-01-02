@@ -1,5 +1,6 @@
 import Clock_Concurrency
 import Sync
+import Sync_Test_Support
 import Testing
 
 private actor Desk {
@@ -90,6 +91,19 @@ private struct Stopped: Swift::Clock {
 @Suite struct `Sync.Session Tests` {
     static let ada = Sync.User(name: "ada")
     static let ben = Sync.User(name: "ben")
+
+    @Test func `a desk's binding, exchange and session keep their laws`() async throws {
+        let desk = Desk(user: Self.ada)
+        #expect(try await Sync.Laws.binds(desk.binding, to: Self.ada, then: Self.ben))
+        #expect(try await Sync.Laws.signs(desk.exchange))
+        let nobody = Desk(user: nil)
+        #expect(try await Sync.Laws.signs(nobody.exchange))
+        let signed = Desk(user: Self.ada)
+        #expect(await Sync.Laws.tells(signed.keeper().session))
+        #expect(await Sync.Laws.tells(nobody.keeper().session))
+        let foreign = Desk(user: Self.ben, bound: .init(user: Self.ada, isJoined: true))
+        #expect(await Sync.Laws.tells(foreign.keeper().session))
+    }
 
     @Test func `the first start binds the store to who is signed in and exchanges everything once`() async throws {
         let desk = Desk(user: Self.ada)

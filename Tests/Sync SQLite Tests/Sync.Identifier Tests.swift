@@ -10,6 +10,11 @@
     import Testing
 
     @Suite struct `Sync.Identifier Tests` {
+        @Test func `identifiers have the same text exactly when they are the same`() {
+            #expect(Sync.Laws.identifies("Key", "Key"))
+            #expect(Sync.Laws.identifies("Key", "key"))
+        }
+
         @Test func `a key is written as SQLite stores it`() throws {
             let uuid = try IETF.RFC.`9562`.UUID("DEADBEEF-DEAD-BEEF-DEAD-BEEFDEADBEEF")
             #expect(uuid.text == "deadbeef-dead-beef-dead-beefdeadbeef")

@@ -15,7 +15,7 @@
     @Suite struct `Sync.Database.Inheritance Tests` {
         static let archive = Sync.Archive(
             record: { input throws(Sync.Unavailable) in
-                let parts = String(decoding: input.archive.map(\.bitPattern), as: UTF8.self).split(separator: "|").map(String.init)
+                let parts = String(decoding: input.archive, as: UTF8.self).split(separator: "|").map(String.init)
                 guard parts.count >= 3 else { throw Sync.Unavailable(reason: "not a record") }
                 let kind = Sync.Record.Kind(_unchecked: String(parts[0].drop { $0 != ":" }.dropFirst()))
                 let moment = Time.Instant(secondsSinceUnixEpoch: 2)
@@ -41,6 +41,11 @@
                 return Sync.Zone(name: input.name, owner: input.owner == "me" ? .current : .other(input.owner))
             }
         )
+
+        @Test func `the archive of the tests reads the same bytes as the same record`() throws {
+            let root = Sync.Record.ID(name: "a:list", zone: Sync.Laws.rules.home)
+            #expect(try Sync.Laws.reads(Self.archive, [Byte](utf8: "a:list|one|1"), of: root, under: Sync.Laws.rules))
+        }
 
         static func write(_ folder: String, prefix: String, _ script: String) async throws {
             let metadata = """
