@@ -21,22 +21,15 @@
     "writer": 10089
   },
   {
-    "place": "Sources/Sync SQLite/Sync.Database.attach.swift writing unseen",
-    "digest": "56794bbc20af96d8-2258781d48b760d2",
-    "claim": "safe",
-    "reason": "TaskLocal.withValue takes every value and every closure, and states no condition. The value is the constant true for the stored `isApplying`, a Bool, and the closure in `writing` hands each error on as a Result, so it throws nothing.",
-    "writer": 10089
-  },
-  {
     "place": "Sources/Sync SQLite/Time.Instant.swift init call",
-    "digest": "86edb63f6bbb8e5e-556fff30a26459cd",
+    "digest": "86edb63f6bbb8e5e-89b6b52383a61f77",
     "claim": "safe",
     "reason": "The start is second 0 and the step is `.nanoseconds(stamp)` for the Int64 that this initializer takes: whole nanoseconds, and at most 9_223_372_037 seconds to either side, so the seconds of the result fit in an Int64. The test 'an instant is stored in nanoseconds, and one beyond what they count as the nearest they do' holds both ends.",
     "writer": 10089
   },
   {
     "place": "Sources/Sync Test Support/Sync.Laws.rules.swift precondition",
-    "digest": "6a4145fde8a4a075-8831ad3356b03683",
+    "digest": "f96ba0c26c978834-8155463873676d8f",
     "claim": "safe",
     "reason": "The initializer throws only for kinds that hold each other. The kinds here are constants: item, note and tag are under list, part is under item, and list is under nothing, so no kind comes back to itself.",
     "writer": 10089
